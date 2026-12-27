@@ -1,0 +1,10 @@
+{
+	"jars": [
+		{
+			"identifier": { "group": "portcraft", "artifact": "portcraft-neoforge" },
+			"version": { "range": "[${version},)", "artifactVersion": "${version}" },
+			"path": "META-INF/jarjar/${neojar}",
+			"isObfuscated": false
+		}
+	]
+}

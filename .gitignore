@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+/versions/
+
+# Éditeurs
+.idea/
+.vscode/
+*.iml
+bin/
+
+# Minecraft
+run/
+logs/
+crash-reports/
+
+# Jamais ici : outils, réglages et clés de chacun
+.tools/
+.claude/
+.env
+*.pem
+*.key
+local.properties

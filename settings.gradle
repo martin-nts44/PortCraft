@@ -1,0 +1,73 @@
+pluginManagement {
+	repositories {
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'portcraft'
+
+include 'core'
+
+def supported = [
+	'1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11',
+	'26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1'
+]
+
+// Le code propre à certaines versions est rangé dans « mod/src/versions/<sujet>@<première>..<dernière>/java ».
+def variants = (file('mod/src/versions').listFiles() ?: []).findAll { it.directory }.sort { it.name }.collect { dir ->
+	def match = dir.name =~ /^[a-z-]+@(.+)\.\.(.+)$/
+	if (!match || !supported.contains(match[0][1]) || !supported.contains(match[0][2])) throw new GradleException("Nom de dossier invalide : $dir")
+	[dir: dir, from: supported.indexOf(match[0][1]), to: supported.indexOf(match[0][2])]
+}
+
+// Versions où le même code source ne produit pas le même programme qu'à la version précédente :
+// « gradlew compareFamilies -Pmc=all » les signale, on les ajoute alors ici.
+def splits = ['26.1']
+
+// Une famille = des versions qui se suivent et partagent exactement le même programme. Chacune donne un jar imbriqué.
+def families = []
+supported.eachWithIndex { mc, i ->
+	def sources = variants.findAll { it.from <= i && i <= it.to }*.dir
+	if (families && families.last().sources == sources && !splits.contains(mc)) families.last().members << mc
+	else families << [build: mc, members: [mc], sources: sources]
+}
+families.eachWithIndex { family, i ->
+	def legacy = family.build.startsWith('1.')
+	def next = i + 1 < families.size() ? families[i + 1].build : null
+	family.id = 'portcraft-mc' + family.build.replace('.', '-')
+	family.range = ">=${family.build} <" + (legacy && !next?.startsWith('1.') ? '1.22-' : next ? "$next-" : '26.5-')
+	family.java = legacy ? 21 : 25
+	family.loader = legacy ? '0.16.0' : '0.18.4'
+	family.label = family.members.size() == 1 ? family.build : "${family.build} à ${family.members.last()}"
+}
+gradle.ext.families = families
+
+// Par défaut, une version par famille : ce qu'il faut pour « universalJar ».
+// « -Pmc=all » prend toutes les versions, « -Pmc=1.21.11,26.4 » celles-là.
+def requested = providers.gradleProperty('mc').orNull
+def selected = requested == null ? families*.build : requested == 'all' ? supported : requested.split(',').collect { it.trim() }.findAll { it }
+
+selected.each { v ->
+	if (!supported.contains(v)) throw new GradleException("Version de Minecraft inconnue : $v")
+	def dir = file("versions/$v")
+	dir.mkdirs()
+	include "mc-$v"
+	project(":mc-$v").projectDir = dir
+}
+
+// Voir gradle/neoforge.gradle.
+def neoforge = "neoforge-${providers.gradleProperty('neoforge_minecraft').get()}"
+file("versions/$neoforge").mkdirs()
+include neoforge
+project(":$neoforge").projectDir = file("versions/$neoforge")
+
+// Un fichier à part, seulement sur demande (-Pforge) : voir gradle/forge.gradle.
+if (providers.gradleProperty('forge').present) {
+	def forge = "forge-${providers.gradleProperty('forge_minecraft').get()}"
+	file("versions/$forge").mkdirs()
+	include forge
+	project(":$forge").projectDir = file("versions/$forge")
+}

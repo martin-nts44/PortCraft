@@ -1,0 +1,152 @@
+// La version Forge, dans un fichier à part (-Pforge). Forge n'est pris en charge que pour Minecraft 1.21.1, où il garde les noms
+// d'origine de Mojang, comme NeoForge : rien à traduire.
+//
+// Sans ForgeGradle : il recompile tout Minecraft, avec deux autres JDK qu'il télécharge. L'installateur officiel de Forge décrit
+// lui-même comment préparer le jeu en quelques secondes. On suit ses étapes, et l'on compile contre le jeu exact des joueurs.
+
+project(":forge-${forge_minecraft}") { p ->
+	def mc = rootProject.property('forge_minecraft')
+	def forge = rootProject.property('forge_version')
+	def family = rootProject.families.find { it.members.contains(mc) }
+
+	p.apply plugin: 'java'
+	p.version = rootProject.version
+	p.group = rootProject.group
+
+	p.repositories {
+		maven { name = 'Forge'; url = 'https://maven.minecraftforge.net/' }
+		maven { name = 'Minecraft'; url = 'https://libraries.minecraft.net/' }
+		// Pour la liste des bibliothèques du jeu, déjà employée par la version NeoForge.
+		maven {
+			name = 'NeoForged'
+			url = 'https://maven.neoforged.net/mojang-meta'
+			metadataSources { gradleMetadata() }
+			content { includeGroup 'net.neoforged' }
+		}
+		// Le jeu lui-même, chez Mojang : l'adresse contient son empreinte.
+		ivy {
+			name = 'Mojang'
+			url = 'https://piston-data.mojang.com/v1/objects/'
+			patternLayout { artifact '[revision]/[module].[ext]' }
+			metadataSources { artifact() }
+			content { onlyForConfigurations 'forgeGame' }
+		}
+		mavenCentral()
+	}
+
+	def libraries = { names -> p.configurations.detachedConfiguration(names.collect { p.dependencies.create("$it@jar") } as Dependency[]).tap { transitive = false } }
+	p.configurations {
+		forgeInstaller { transitive = false }
+		forgeGame { transitive = false }
+		compileClasspath { attributes { attribute(Attribute.of('net.neoforged.distribution', String), 'client') } }
+		// Forge 1.21.1 ne fournit pas MixinExtras : il est livré dans notre jar.
+		bundled { transitive = false }
+	}
+	p.dependencies {
+		forgeInstaller "net.minecraftforge:forge:$forge:installer@jar"
+		compileOnly "net.neoforged:minecraft-dependencies:$mc"
+		bundled "io.github.llamalad7:mixinextras-forge:${rootProject.property('mixinextras_version')}"
+		compileOnly "io.github.llamalad7:mixinextras-common:${rootProject.property('mixinextras_version')}"
+	}
+
+	def installer = p.zipTree(p.configurations.forgeInstaller.singleFile)
+	def read = { name -> new groovy.json.JsonSlurper().parse(installer.matching { include name }.singleFile) }
+	def profile = read('install_profile.json')
+	def data = profile.data.collectEntries { name, value -> [name, value.client] }
+	p.dependencies.add('forgeGame', "mojang:client:${data.MC_UNPACKED_SHA.replace("'", '')}@jar")
+
+	// ---- Les étapes de l'installateur pour un joueur ----
+
+	def prepared = p.layout.buildDirectory.dir('forge').get().asFile
+	def value = { String text ->
+		if (text.startsWith("'")) return text.substring(1, text.length() - 1)
+		if (text.startsWith('/')) return installer.matching { include text.substring(1) }.singleFile.path
+		// « [groupe:nom:version:partie@type] »
+		def parts = (text.substring(1, text.length() - 1) + '@jar').split('@')
+		new File(prepared, parts[0].split(':').drop(1).join('-') + '.' + parts[1]).path
+	}
+	def fill = { String text ->
+		text.replaceAll(/\{(\w+)}/) { all, name ->
+			java.util.regex.Matcher.quoteReplacement(name == 'SIDE' ? 'client' : name == 'MINECRAFT_JAR' ? p.configurations.forgeGame.singleFile.path : value(data[name]))
+		}
+	}
+	def steps = profile.processors.findAll { !it.sides || it.sides.contains('client') }.withIndex().collect { step, i ->
+		p.tasks.register("prepareForge${i + 1}", JavaExec) {
+			group = 'forge'
+			description = "Étape ${i + 1} de l'installateur de Forge."
+			def tool = libraries([step.jar])
+			classpath = tool + libraries(step.classpath)
+			mainClass = p.provider { new java.util.jar.JarFile(tool.singleFile).withCloseable { it.manifest.mainAttributes.getValue('Main-Class') } }
+			args = step.args.collect(fill)
+			maxHeapSize = '600m'
+			workingDir = prepared
+			def results = step.outputs.collectEntries { file, sha -> [p.file(fill(file)), fill(sha)] }
+			outputs.files results.keySet()
+			if (i > 0) dependsOn "prepareForge$i"
+			// Ces outils écrivent une ligne par classe : elles vont dans un journal.
+			doFirst {
+				prepared.mkdirs()
+				standardOutput = new File(prepared, "etape-${i + 1}.txt").newOutputStream()
+			}
+			doLast {
+				results.each { file, sha ->
+					if (file.bytes.digest('SHA-1') != sha) throw new GradleException("$file.name n'est pas le fichier attendu par Forge")
+				}
+			}
+		}
+	}
+
+	// ---- Le mod ----
+
+	p.dependencies {
+		compileOnly p.files(value(data.PATCHED)) { builtBy steps.last() }
+		// Les mêmes que chez les joueurs. Sans adresse : le jeu que l'installateur prépare lui-même.
+		read('version.json').libraries.findAll { it.downloads.artifact.url }.each { compileOnly "$it.name@jar" }
+	}
+
+	p.sourceSets.main {
+		java.srcDirs = [
+			rootProject.file('core/src/main/java'),
+			rootProject.file('mod/src/main/java'),
+			rootProject.file('mod/src/forge/java'),
+		] + family.sources.collect { new File(it, 'java') }
+		resources.srcDirs = [
+			rootProject.file('mod/src/main/resources'),
+			rootProject.file('mod/src/forge/resources'),
+			rootProject.file('core/src/main/resources'),
+		]
+	}
+
+	p.tasks.withType(JavaCompile).configureEach {
+		options.release = family.java
+		options.encoding = 'UTF-8'
+	}
+
+	p.tasks.named('processResources') {
+		def values = [
+			version: rootProject.version, java: family.java, minecraft: "[$mc]".toString(), forge: rootProject.property('forge_range'),
+			mixinextras: rootProject.property('mixinextras_version'), mixin: '0.8.7',
+		]
+		inputs.properties(values)
+		filteringCharset = 'UTF-8'
+		filesMatching(['META-INF/mods.toml', 'META-INF/jarjar/metadata.json', 'portcraft.mixins.json']) { expand values }
+		// Le Mixin de Forge signale une erreur, sans conséquence, quand elle manque.
+		filesMatching('*.mixins.json') { filter { it.replace('"required": true,', '"required": true, ' + /"minVersion": "${values.mixin}",/) } }
+	}
+
+	p.tasks.withType(AbstractArchiveTask).configureEach {
+		preserveFileTimestamps = false
+		reproducibleFileOrder = true
+	}
+	// Le fichier à installer. Forge lit la liste des mixins dans le manifeste, et range chaque mod dans un module Java.
+	p.tasks.named('jar') {
+		destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+		archiveFileName = "portcraft-forge-$mc-${rootProject.version}.jar"
+		manifest.attributes('Automatic-Module-Name': 'portcraft', 'MixinConfigs': 'portcraft.mixins.json,portcraft-roles.mixins.json')
+		from(p.configurations.bundled) { into 'META-INF/jarjar' }
+		from(p.zipTree(p.configurations.bundled.singleFile)) {
+			include 'LICENSE_MixinExtras'
+			into 'META-INF/licenses'
+		}
+	}
+}

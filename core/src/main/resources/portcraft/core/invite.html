@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portcraft : invitation</title>
+<style>
+	:root { color-scheme: dark; --ink: #f2f0e9; --soft: #b9b5a8; --ground: #1f2420; --card: #2a312b; --line: #3d463e; --go: #7bc86c; --go-ink: #10210c; }
+	* { box-sizing: border-box; }
+	body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--ground); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+	main { width: 100%; max-width: 560px; }
+	h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+	p { margin: 0; }
+	.lead { color: var(--soft); margin-bottom: 24px; }
+	footer { color: var(--soft); font-size: 13px; margin-top: 24px; }
+	ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+	li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: grid; gap: 12px; }
+	li strong { display: block; }
+	li span { color: var(--soft); }
+	a, button { justify-self: start; font: inherit; font-weight: 600; border-radius: 4px; padding: 10px 16px; min-height: 44px; border: 1px solid var(--line); color: var(--ink); background: transparent; text-decoration: none; cursor: pointer; }
+	button { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+	a:hover, button:hover { filter: brightness(1.1); }
+	:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+	[hidden] { display: none !important; }
+</style>
+</head>
+<body data-mod="" data-loader="">
+<main>
+	<h1 data-fr="On t'invite dans un monde Minecraft" data-en="You're invited to a Minecraft world"></h1>
+	<p class="lead" id="lead"></p>
+	<ol id="steps">
+		<li>
+			<p><strong id="loader-title"></strong><span id="version"></span></p>
+			<a id="loader" target="_blank" rel="noopener noreferrer"></a>
+		</li>
+		<li>
+			<p><strong data-fr="2. Ajoute Portcraft" data-en="2. Add Portcraft"></strong><span id="mod-text"></span></p>
+			<a id="mod" hidden data-fr="Télécharger Portcraft" data-en="Download Portcraft"></a>
+		</li>
+		<li>
+			<p><strong data-fr="3. Entre dans le monde" data-en="3. Join the world"></strong><span data-fr="Copie l'invitation, lance Minecraft, puis clique sur l'icône Portcraft à côté de Multijoueur." data-en="Copy the invitation, start Minecraft, then click the Portcraft icon next to Multiplayer."></span></p>
+			<button id="copy" type="button" data-fr="Copier l'invitation" data-en="Copy the invitation"></button>
+		</li>
+	</ol>
+	<footer data-fr="Portcraft est un mod gratuit fait par un joueur. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT." data-en="Portcraft is a free mod made by a player. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT."></footer>
+</main>
+<script>
+	const french = (navigator.language || '').toLowerCase().startsWith('fr');
+	const say = (fr, en) => french ? fr : en;
+	document.documentElement.lang = say('fr', 'en');
+	for (const e of document.querySelectorAll('[data-fr]')) e.textContent = say(e.dataset.fr, e.dataset.en);
+
+	const code = location.hash.slice(1);
+	let version = '';
+	try {
+		const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+		version = String.fromCharCode(...bytes.slice(22, 22 + bytes[21]));
+	} catch (e) { }
+	const valid = /^[A-Za-z0-9_-]{20,400}$/.test(code) && /^[A-Za-z0-9.+_ -]{1,40}$/.test(version);
+
+	document.getElementById('lead').textContent = valid
+		? say('Trois étapes la première fois. Ensuite, la dernière suffit.', 'Three steps the first time. After that, only the last one.')
+		: say("Ce lien est incomplet. Demande à ton ami de te l'envoyer à nouveau en entier.", 'This link is incomplete. Ask your friend to send the whole link again.');
+	document.getElementById('steps').hidden = !valid;
+	const kind = document.body.dataset.loader, neo = kind === 'neoforge', forge = kind === 'forge', loader = neo ? 'NeoForge' : forge ? 'Forge' : 'Fabric';
+	document.getElementById('loader-title').textContent = say('1. Installe ' + loader, '1. Install ' + loader);
+	// Portcraft n'existe pour NeoForge que dans cette version de Minecraft.
+	const either = neo || !forge && version === '1.21.1';
+	document.getElementById('version').textContent = [
+		say('Pour Minecraft Java ' + version + ', la même version que ton ami.', 'For Minecraft Java ' + version + ', the same version as your friend.'),
+		either ? say('Fabric ou NeoForge, mais de préférence ' + loader + ', comme lui : avec l\'autre, certains de ses mods peuvent t\'empêcher d\'entrer.', 'Fabric or NeoForge, but preferably ' + loader + ', like them: with the other one, some of their mods may keep you out.') : '',
+		say('Pour les autres mods, rien à préparer : Portcraft compare les tiens à ceux de ton ami et te propose quoi faire.', 'No need to prepare other mods: Portcraft compares yours with your friend\'s and suggests what to do.'),
+		forge ? say('Le fichier de cette page ne marche qu\'avec Forge.', 'The file on this page only works with Forge.') : '',
+	].filter(Boolean).join(' ');
+	const site = document.getElementById('loader');
+	site.href = neo ? 'https://neoforged.net/' : forge ? 'https://files.minecraftforge.net/' : 'https://fabricmc.net/use/installer/';
+	site.textContent = say('Ouvrir le site de ' + loader, 'Open the ' + loader + ' website');
+
+	const mod = document.getElementById('mod'), file = document.body.dataset.mod;
+	document.getElementById('mod-text').textContent = say('Il faut la version 1.3.0, chez toi comme chez ton ami. Une plus ancienne est à remplacer. ', 'You both need version 1.3.0. Replace an older one. ') + (file
+		? say('Mets le fichier dans le dossier « mods » de Minecraft.', 'Put the file in the Minecraft "mods" folder.')
+		: say('Demande le fichier du mod à ton ami, puis mets-le dans le dossier « mods ».', 'Ask your friend for the mod file, then put it in the "mods" folder.'));
+	if (file) { mod.href = file; mod.hidden = false; }
+
+	const copy = document.getElementById('copy');
+	copy.addEventListener('click', async () => {
+		const text = 'PORTCRAFT-' + code;
+		try {
+			await navigator.clipboard.writeText(text);
+			copy.textContent = say('Copiée', 'Copied');
+		} catch (e) {
+			window.prompt(say("Copie l'invitation :", 'Copy the invitation:'), text);
+		}
+	});
+</script>
+</body>
+</html>

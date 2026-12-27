@@ -1,0 +1,146 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+	id 'net.neoforged.moddev' version "${moddev_version}" apply false
+}
+
+// Les familles de versions sont calculées dans settings.gradle, d'après les dossiers de mod/src/versions.
+ext.families = gradle.ext.families
+
+subprojects { p ->
+	if (!p.name.startsWith('mc-')) return
+
+	def mc = p.name.substring(3)
+	def family = rootProject.families.find { it.members.contains(mc) }
+	def legacy = mc.startsWith('1.')
+
+	p.apply plugin: legacy ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+	p.version = rootProject.version
+	p.group = rootProject.group
+	p.base.archivesName = "portcraft-mc$mc"
+
+	p.sourceSets.main {
+		java.srcDirs = [
+			rootProject.file('core/src/main/java'),
+			rootProject.file('mod/src/main/java'),
+			rootProject.file('mod/src/fabric/java'),
+		] + family.sources.collect { new File(it, 'java') }
+		resources.srcDirs = [rootProject.file('mod/src/main/resources'), rootProject.file('mod/src/fabric/resources'), rootProject.file('core/src/main/resources')]
+	}
+
+	p.dependencies {
+		minecraft "com.mojang:minecraft:$mc"
+		if (legacy) {
+			mappings p.loom.officialMojangMappings()
+			modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+		} else {
+			implementation "net.fabricmc:fabric-loader:${loader_version}"
+		}
+	}
+
+	p.tasks.withType(JavaCompile).configureEach {
+		options.release = family.java
+		options.encoding = 'UTF-8'
+	}
+
+	p.tasks.named('processResources') {
+		def values = [
+			id: family.id, version: rootProject.version, label: family.label,
+			minecraft: family.range, java: family.java, loader: family.loader,
+		]
+		inputs.properties(values)
+		filteringCharset = 'UTF-8'
+		filesMatching(['fabric.mod.json', 'portcraft.mixins.json']) { expand values }
+	}
+
+	p.tasks.withType(AbstractArchiveTask).configureEach {
+		preserveFileTimestamps = false
+		reproducibleFileOrder = true
+	}
+}
+
+apply from: 'gradle/neoforge.gradle'
+if (hasProperty('forge')) apply from: 'gradle/forge.gradle'
+
+/** Le jar final d'une version : traduit en noms « intermediary » avant 26.1, tel quel ensuite. */
+def finalJar = { Project p -> p.tasks.named(p.tasks.names.contains('remapJar') ? 'remapJar' : 'jar') }
+
+// Le seul fichier à installer : il contient un jar par famille de versions pour Fabric, et un pour NeoForge.
+// Chaque chargeur de mods ne prend que celui qui convient au jeu.
+tasks.register('universalJar', Zip) {
+	group = 'build'
+	description = 'Assemble le jar unique, pour toutes les versions prises en charge.'
+	destinationDirectory = layout.buildDirectory.dir('libs')
+	archiveFileName = "portcraft-${project.version}.jar"
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+
+	def names = families.collect { "${it.id}-${project.version}.jar".toString() }
+	def neojar = "portcraft-neoforge-mc${neoforge_minecraft.replace('.', '-')}-${project.version}.jar".toString()
+	from('mod/src/universal/resources') {
+		def values = [
+			version: project.version,
+			minecraft: groovy.json.JsonOutput.toJson(families.collect { it.range }),
+			jars: groovy.json.JsonOutput.toJson(names.collect { [file: "META-INF/jars/$it".toString()] }),
+			neojar: neojar, neominecraft: "[$neoforge_minecraft]".toString(),
+		]
+		inputs.properties(values)
+		filteringCharset = 'UTF-8'
+		filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/jarjar/metadata.json']) { expand values }
+	}
+	from(project(":neoforge-${neoforge_minecraft}").tasks.named('jar')) {
+		into 'META-INF/jarjar'
+		rename { neojar }
+	}
+	from('mod/src/main/resources') { include 'assets/**' }
+	families.eachWithIndex { family, i ->
+		def p = findProject(":mc-${family.build}")
+		if (p == null) {
+			doFirst { throw new GradleException("universalJar a besoin de Minecraft ${family.build} : relance sans -Pmc") }
+		} else {
+			from(finalJar(p)) {
+				into 'META-INF/jars'
+				rename { names[i] }
+			}
+		}
+	}
+}
+
+// Compare, classe par classe, le code produit pour chaque version à celui du jar livré pour sa famille.
+tasks.register('compareFamilies') {
+	group = 'verification'
+	description = 'Vérifie que chaque jar imbriqué est valable dans toute sa plage de versions.'
+	def jars = [:]
+	families.each { family ->
+		family.members.each { mc ->
+			def p = findProject(":mc-$mc")
+			if (p != null) {
+				def jar = finalJar(p)
+				inputs.files(jar)
+				jars[mc] = jar.flatMap { it.archiveFile }
+			}
+		}
+	}
+	def groups = families
+	doLast {
+		def digest = { File file ->
+			def found = new TreeMap()
+			new java.util.zip.ZipFile(file).withCloseable { zip ->
+				zip.entries().findAll { it.name.endsWith('.class') }.each { found[it.name] = zip.getInputStream(it).bytes.digest('SHA-256') }
+			}
+			found
+		}
+		def bad = []
+		groups.each { family ->
+			if (!jars.containsKey(family.build)) return
+			def reference = digest(jars[family.build].get().asFile)
+			family.members.findAll { jars.containsKey(it) }.each { mc ->
+				def other = digest(jars[mc].get().asFile)
+				def different = (reference.keySet() + other.keySet()).findAll { reference[it] != other[it] }
+				println "${family.label.padRight(20)} ${mc.padRight(8)} ${different ? 'DIFFÉRENT : ' + different.join(', ') : 'identique (' + other.size() + ' classes)'}"
+				if (different) bad << mc
+			}
+		}
+		if (bad) throw new GradleException("Code différent pour : ${bad.join(', ')}")
+	}
+}

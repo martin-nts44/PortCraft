@@ -1,0 +1,61 @@
+// La partie NeoForge du jar unique. NeoForge n'est pris en charge que pour Minecraft 1.21.1 : il garde ici les noms
+// d'origine de Mojang, donc le programme n'a pas besoin d'être traduit comme celui de Fabric.
+
+project(":neoforge-${neoforge_minecraft}") { p ->
+	def mc = rootProject.property('neoforge_minecraft')
+	def family = rootProject.families.find { it.members.contains(mc) }
+
+	p.apply plugin: 'net.neoforged.moddev'
+	p.version = rootProject.version
+	p.group = rootProject.group
+	p.base.archivesName = 'portcraft-neoforge'
+	p.java.toolchain.languageVersion = JavaLanguageVersion.of(JavaVersion.current().majorVersion)
+
+	p.neoForge {
+		enable {
+			version = rootProject.property('neoforge_version')
+			disableRecompilation = true
+		}
+	}
+	// Les outils de NeoForge tournent avec le JDK du projet : aucun autre Java à installer.
+	p.tasks.named('createMinecraftArtifacts') {
+		def java = org.gradle.internal.jvm.Jvm.current().javaExecutable.absolutePath
+		javaExecutable = java
+		toolsJavaExecutable = java
+	}
+
+	p.sourceSets.main {
+		java.srcDirs = [
+			rootProject.file('core/src/main/java'),
+			rootProject.file('mod/src/main/java'),
+			rootProject.file('mod/src/neoforge/java'),
+		] + family.sources.collect { new File(it, 'java') }
+		resources.srcDirs = [
+			rootProject.file('mod/src/main/resources'),
+			rootProject.file('mod/src/neoforge/resources'),
+			rootProject.file('core/src/main/resources'),
+		]
+	}
+
+	p.tasks.withType(JavaCompile).configureEach {
+		options.release = family.java
+		options.encoding = 'UTF-8'
+	}
+
+	p.tasks.named('processResources') {
+		def values = [
+			version: rootProject.version, label: mc, java: family.java,
+			minecraft: "[$mc]".toString(), neoforge: rootProject.property('neoforge_range'),
+		]
+		inputs.properties(values)
+		filteringCharset = 'UTF-8'
+		filesMatching(['META-INF/neoforge.mods.toml', 'portcraft.mixins.json']) { expand values }
+	}
+
+	p.tasks.withType(AbstractArchiveTask).configureEach {
+		preserveFileTimestamps = false
+		reproducibleFileOrder = true
+	}
+	// NeoForge range chaque mod dans un module Java, dont le nom viendrait sinon de celui du fichier.
+	p.tasks.named('jar') { manifest.attributes('Automatic-Module-Name': 'portcraft') }
+}

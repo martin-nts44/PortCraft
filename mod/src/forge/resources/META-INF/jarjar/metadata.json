@@ -1,0 +1,10 @@
+{
+	"jars": [
+		{
+			"identifier": { "group": "io.github.llamalad7", "artifact": "mixinextras-forge" },
+			"version": { "range": "[${mixinextras},)", "artifactVersion": "${mixinextras}" },
+			"path": "META-INF/jarjar/mixinextras-forge-${mixinextras}.jar",
+			"isObfuscated": false
+		}
+	]
+}

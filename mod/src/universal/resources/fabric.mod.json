@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "portcraft",
+	"version": "${version}",
+	"name": "Portcraft",
+	"description": "Invite tes amis dans ton monde solo ou sur ton propre serveur avec un simple code. Tout reste sur ton PC, sans serveur à payer, et tes amis ne voient jamais ton adresse IP. Mod non officiel, sans lien avec Mojang ni Microsoft.",
+	"icon": "assets/portcraft/icon.png",
+	"license": "All Rights Reserved",
+	"environment": "client",
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": ${minecraft}
+	},
+	"jars": ${jars}
+}

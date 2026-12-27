@@ -1,0 +1,18 @@
+# Présent aussi pour Sinytra Connector : il ignore ainsi la partie Fabric de ce fichier quand le jeu tourne sous NeoForge.
+modLoader = "lowcodefml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "portcraft"
+version = "${version}"
+displayName = "Portcraft"
+description = "Invite tes amis dans ton monde solo ou sur ton propre serveur avec un simple code. Tout reste sur ton PC, sans serveur à payer, et tes amis ne voient jamais ton adresse IP. Mod non officiel, sans lien avec Mojang ni Microsoft."
+logoFile = "assets/portcraft/icon.png"
+
+[[dependencies.portcraft]]
+modId = "minecraft"
+type = "required"
+versionRange = "${neominecraft}"
+ordering = "NONE"
+side = "CLIENT"

@@ -1,0 +1,29 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "portcraft_neoforge"
+version = "${version}"
+displayName = "Portcraft (NeoForge ${label})"
+description = "Partie de Portcraft propre à NeoForge ${label}."
+
+[[mixins]]
+config = "portcraft.mixins.json"
+
+[[mixins]]
+config = "portcraft-roles.mixins.json"
+
+[[dependencies.portcraft_neoforge]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforge}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.portcraft_neoforge]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "CLIENT"

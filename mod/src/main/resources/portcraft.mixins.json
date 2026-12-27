@@ -1,0 +1,19 @@
+{
+	"required": true,
+	"package": "portcraft.mixin",
+	"plugin": "portcraft.roles.MixinSet",
+	"compatibilityLevel": "JAVA_${java}",
+	"client": [
+		"IntegratedServerMixin",
+		"JoinMultiplayerScreenMixin",
+		"KeepAliveMixin",
+		"MinecraftMixin",
+		"PauseScreenMixin",
+		"PlayerTabOverlayMixin",
+		"ScreenAccessor",
+		"SelectWorldScreenMixin",
+		"TitleScreenMixin",
+		"TransferMixin"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

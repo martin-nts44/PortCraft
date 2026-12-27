@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "portcraft.mixin.roles",
+	"plugin": "portcraft.roles.MixinSet",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"ChunkMapMixin",
+		"EntityMixin",
+		"FarmlandMixin",
+		"IntegratedPlayerListMixin",
+		"ItemStackMixin",
+		"MinecraftServerMixin",
+		"PlayerListMixin",
+		"PlayerMixin",
+		"RightsMixin",
+		"ServerPlayerGameModeMixin",
+		"ServerPlayerMixin",
+		"TurtleEggBlockMixin"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

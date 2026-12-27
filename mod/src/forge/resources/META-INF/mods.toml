@@ -1,0 +1,25 @@
+modLoader = "javafml"
+loaderVersion = "[52,)"
+license = "All Rights Reserved"
+clientSideOnly = true
+
+[[mods]]
+modId = "portcraft"
+version = "${version}"
+displayName = "Portcraft"
+description = "Invite tes amis dans ton monde solo ou sur ton propre serveur avec un simple code. Tout reste sur ton PC, sans serveur à payer, et tes amis ne voient jamais ton adresse IP. Mod non officiel, sans lien avec Mojang ni Microsoft."
+logoFile = "assets/portcraft/icon.png"
+
+[[dependencies.portcraft]]
+modId = "forge"
+mandatory = true
+versionRange = "${forge}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.portcraft]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "CLIENT"
