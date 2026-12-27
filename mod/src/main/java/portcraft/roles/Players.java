@@ -1,7 +1,9 @@
 package portcraft.roles;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -10,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
+import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.local.LocalAddress;
 import net.minecraft.client.server.IntegratedServer;
@@ -19,6 +22,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.LevelResource;
+import portcraft.core.Account;
+import portcraft.core.Accounts;
 import portcraft.core.Doorman;
 import portcraft.core.Guest;
 import portcraft.mixin.roles.PlayerAccessor;
@@ -37,26 +42,42 @@ public final class Players {
 	private static volatile IntFunction<Guest> guests;
 	/** Vrai quand Portcraft a ouvert le monde lui-même : personne n'a alors de raison d'arriver par un autre chemin. */
 	private static volatile boolean exclusive;
+	/** L'identifiant sous lequel l'hôte joue : celui écrit dans le monde, qui n'est pas celui de son compte s'il en a changé depuis. */
+	private static volatile UUID host;
 
 	private final IntegratedServer server;
 	private final PlayerBook book;
+	private final AccountBook accounts;
 	/** Les joueurs présents, sauf l'hôte : lui n'a jamais de rôle, donc jamais de limite. */
 	private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+	/** La dernière connexion de chaque ami, d'après la clé de son installation et son pseudo. */
+	private final Map<String, Arrival> arrivals = new ConcurrentHashMap<>();
 	/** Vrai dès que le portier est en service, même si {@link #guests} n'est pas encore branché : dans le doute, les rôles s'appliquent. */
 	private volatile boolean sharing;
 
+	/**
+	 * @param given l'identifiant que le jeu a trouvé à cet ami
+	 * @param usual faux s'il a dû en prendre un autre que le sien, déjà pris : ses affaires l'attendent, il ne faut pas l'oublier
+	 */
+	private record Arrival(UUID given, boolean usual) {
+	}
+
 	private static final class Session {
 		final String id;
+		/** Vrai pour un ami qui joue sous l'identifiant de son compte, vérifié : lui seul peut signer ses messages. */
+		final boolean signs;
 		long lastNotice = Long.MIN_VALUE;
 
-		Session(String id) {
+		Session(String id, boolean signs) {
 			this.id = id;
+			this.signs = signs;
 		}
 	}
 
 	private Players(IntegratedServer server) {
 		this.server = server;
 		this.book = new PlayerBook(server.getWorldPath(LevelResource.ROOT).resolve(FILE), Settings.book());
+		this.accounts = new AccountBook(server.getWorldPath(LevelResource.ROOT).resolve(Accounts.FILE));
 	}
 
 	/** Les joueurs de ce monde. La même instance tant que le monde est ouvert. */
@@ -136,7 +157,9 @@ public final class Players {
 
 	/** Oublie un joueur absent : il sera traité comme un nouveau. Sans effet s'il est en jeu. */
 	public void forget(String id) {
-		if (!online(id)) book.forget(id);
+		if (online(id)) return;
+		book.forget(id);
+		accounts.forget(id);
 	}
 
 	/** Change à chaque modification : un écran sait ainsi quand se redessiner. */
@@ -155,6 +178,58 @@ public final class Players {
 		return book;
 	}
 
+	// ---- Appelé par le jeu, pendant la connexion et hors du fil du serveur ----
+
+	/**
+	 * L'identifiant sous lequel cet ami entre : celui de ses visites précédentes dans ce monde, plutôt que celui que le jeu vient de lui
+	 * trouver. Pour tous les autres, celui du jeu. Voir {@link portcraft.core.Accounts}.
+	 */
+	public static UUID account(MinecraftServer server, SocketAddress address, UUID given, String name) {
+		Players players = current;
+		if (address instanceof LocalAddress || players == null || players.server != server || !players.sharing) return given;
+		Guest guest = guestBehind(address);
+		// Un faux pseudo sera refusé juste après, par refusal.
+		if (guest == null || !guest.name().equals(name)) return given;
+		UUID account = players.accounts.choose(guest.id(), name, given, players::playTime);
+		boolean usual = !players.taken(account, guest.id());
+		players.arrivals.put(visit(guest, name), new Arrival(given, usual));
+		if (usual) return account;
+		// Deux joueurs sous un même identifiant : le jeu renverrait le premier, et fermerait le monde si c'est l'hôte.
+		return players.taken(given, guest.id()) ? Account.invented(guest.id()) : given;
+	}
+
+	private static String visit(Guest guest, String name) {
+		return guest.id() + ' ' + name;
+	}
+
+	/** Vrai si un autre joueur, l'hôte par exemple, joue déjà sous cet identifiant. */
+	private boolean taken(UUID account, String id) {
+		Session session = sessions.get(account);
+		return session != null ? !session.id.equals(id) : account.equals(host);
+	}
+
+	/** Combien de temps on a joué ici sous cet identifiant, ou un nombre négatif s'il n'y a rien laissé. */
+	private long playTime(UUID account) {
+		if (!Files.isRegularFile(server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(account + ".dat"))) return -1;
+		try {
+			String statistics = Files.readString(server.getWorldPath(LevelResource.PLAYER_STATS_DIR).resolve(account + ".json"));
+			return JsonParser.parseString(statistics).getAsJsonObject().getAsJsonObject("stats").getAsJsonObject("minecraft:custom").get("minecraft:play_time").getAsLong();
+		} catch (IOException | RuntimeException e) {
+			// Sans statistiques lisibles, il a joué, mais on ne sait pas combien.
+			return 0;
+		}
+	}
+
+	/**
+	 * Vrai si la clé de messagerie de cet ami ne doit pas être vérifiée : elle vaut pour l'identifiant de son compte, que l'hôte n'a pas pu
+	 * vérifier ou sous lequel il ne joue pas ici, et le jeu le déconnecterait. Il parle alors sans signer ses messages.
+	 */
+	public static boolean cannotSign(UUID account) {
+		Players players = current;
+		Session session = players == null ? null : players.sessions.get(account);
+		return session != null && !session.signs;
+	}
+
 	// ---- Appelé par le jeu, sur le fil du serveur ----
 
 	/** Raison de refuser cette connexion, ou {@code null}. */
@@ -165,7 +240,11 @@ public final class Players {
 		// Un autre mod a pu ouvrir son propre accès au monde : l'hôte n'y verrait passer aucune demande.
 		if (guest == null && exclusive) return Notice.ONLY_PORTCRAFT.inBoth();
 		if (guest != null && !guest.name().equals(name)) return Notice.WRONG_NAME.inBoth();
-		if (of(world).book.banned(idOf(guest, uuid))) return Notice.BANNED.inBoth();
+		Players players = of(world);
+		if (players.book.banned(idOf(guest, uuid))) return Notice.BANNED.inBoth();
+		// Sans invitation, par le réseau local, l'identifiant est encore celui que le jeu a donné.
+		Arrival arrival = guest == null ? null : players.arrivals.get(visit(guest, name));
+		if (players.accounts.reserved(idOf(guest, uuid), name, arrival == null ? uuid : arrival.given)) return Notice.NAME_RESERVED.inBoth();
 		return FriendLimits.full(world, uuid) ? Component.translatable("multiplayer.disconnect.server_full") : null;
 	}
 
@@ -191,8 +270,8 @@ public final class Players {
 	 * chemin du fichier. Elle n'est donc plus transmise. L'hôte garde ce skin dans son propre jeu, qui l'a déjà reçu.
 	 * Sur le fil du serveur.
 	 */
-	public static void hideLocalSkin(MinecraftServer server, UUID host) {
-		ServerPlayer player = server.getPlayerList().getPlayer(host);
+	public static void hideLocalSkin(MinecraftServer server) {
+		ServerPlayer player = host(server);
 		if (player == null || !Profiles.onlyHere(player.getGameProfile())) return;
 		((PlayerAccessor) player).portcraft$setGameProfile(new GameProfile(player.getUUID(), player.getScoreboardName()));
 	}
@@ -202,9 +281,25 @@ public final class Players {
 		if (connection.isMemoryConnection() || !(server instanceof IntegratedServer world)) return;
 		Players players = of(world);
 		if (!players.sharing) return;
-		String id = idOf(guestBehind(connection.getRemoteAddress()), player.getUUID());
-		players.sessions.put(player.getUUID(), new Session(id));
-		players.book.arrived(id, player.getScoreboardName());
+		Guest guest = guestBehind(connection.getRemoteAddress());
+		String id = idOf(guest, player.getUUID());
+		String name = player.getScoreboardName();
+		Arrival arrival = guest == null ? null : players.arrivals.get(visit(guest, name));
+		boolean signs = arrival == null || !Account.offline(arrival.given) && arrival.given.equals(player.getUUID());
+		players.sessions.put(player.getUUID(), new Session(id, signs));
+		players.book.arrived(id, name);
+		if (arrival != null && arrival.usual) players.accounts.arrived(id, name, arrival.given, player.getUUID());
+	}
+
+	/** L'hôte vient d'entrer dans son monde, et le jeu a relu ce qui est enregistré de lui. */
+	public static void hostEntered(ServerPlayer player) {
+		host = player.getUUID();
+	}
+
+	/** Le joueur de l'hôte, ou {@code null}. Sur le fil du serveur. */
+	public static ServerPlayer host(MinecraftServer server) {
+		UUID id = host;
+		return id == null ? null : server.getPlayerList().getPlayer(id);
 	}
 
 	public static void entered(ServerPlayer player) {

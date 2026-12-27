@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import portcraft.core.Account;
+import portcraft.core.Accounts;
+
 /** Les fichiers des joueurs dans la copie d'un monde. Jamais dans l'original : tout ce qui est ici réécrit des fichiers. */
 final class WorldPlayers {
 	/** Minecraft relit le second si le premier est abîmé. */
@@ -68,6 +71,13 @@ final class WorldPlayers {
 		boolean own = marked == null || marked.equals(host.account()) || marked.equals(host.offline()) || read(host.account()) != null;
 		UUID from = marked != null && (!own || marked.equals(host.offline())) ? marked : host.account();
 		give(from, online ? host.account() : host.offline(), own);
+	}
+
+	/** Donne à un ami ce qu'il avait en solo, sous l'identifiant que ce serveur lui connaîtra. */
+	void toServer(Accounts.Played friend, boolean online) throws IOException {
+		UUID to = online ? friend.mojang() : Account.invented(friend.name());
+		// Jamais vérifié en solo : personne ne sait encore quel est son vrai compte.
+		if (to != null) give(friend.account(), to, true);
 	}
 
 	/** Un serveur sans vérification des comptes range l'hôte sous un identifiant calculé d'après son pseudo, que le solo ne lit pas. */

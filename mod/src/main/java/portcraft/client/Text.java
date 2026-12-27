@@ -97,8 +97,8 @@ enum Text {
 			"Le trafic passe, chiffré, par le relais gratuit de Cloudflare : tes amis ne voient jamais ton adresse IP."),
 	INTRO_DOWNLOAD("The first time, the mod downloads Cloudflare's connection tool (up to 56 MB).",
 			"La première fois, le mod télécharge l'outil de connexion de Cloudflare (56 Mo au plus)."),
-	OFFLINE_ACCOUNT("Your game runs on an offline account, so it can't check your friends' accounts. They will join with a separate inventory. Restart it with your Microsoft account.",
-			"Ton jeu est lancé avec un compte hors ligne : il ne peut pas vérifier tes amis. Ils entreront avec un inventaire à part. Relance-le avec ton compte Microsoft."),
+	OFFLINE_ACCOUNT("Your game runs on an offline account, so it can't check your friends' accounts. Keep \"Ask before letting in\" on, or restart it with your Microsoft account.",
+			"Ton jeu est lancé avec un compte hors ligne : il ne peut pas vérifier le compte de tes amis. Garde « Demander avant l'entrée », ou relance-le avec ton compte Microsoft."),
 	INTRO_TRUST("Anyone with the code can join. Only send it to people you trust: they will see which mods they need to play with you.",
 			"Toute personne qui a le code peut entrer. Ne l'envoie qu'à des gens de confiance : ils verront les mods qu'il leur faut pour jouer avec toi."),
 

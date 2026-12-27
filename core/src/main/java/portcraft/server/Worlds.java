@@ -35,6 +35,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
+import portcraft.core.Accounts;
 import portcraft.server.Progress.Step;
 import portcraft.server.ServerException.Reason;
 
@@ -320,6 +321,16 @@ public final class Worlds {
 
 	// ---- Solo vers serveur ----
 
+	/** Les amis venus en solo. Un serveur vérifie les comptes à sa façon : il ne lit pas ce fichier, qui n'est donc pas copié. */
+	private static List<Accounts.Played> friends(Path save) {
+		try {
+			return Accounts.of(JsonParser.parseString(Files.readString(save.resolve(Accounts.FILE))).getAsJsonObject()).all();
+		} catch (IOException | RuntimeException e) {
+			// Absent, ou abîmé : leurs affaires restent dans la copie, sous l'identifiant du solo.
+			return List.of();
+		}
+	}
+
 	/** Comme {@link #toServer(Path, SavedServer, Host, Progress)}, sans connaître l'hôte. */
 	public static void toServer(Path save, SavedServer server, Progress progress) throws ServerException {
 		toServer(save, server, null, progress);
@@ -353,7 +364,7 @@ public final class Worlds {
 
 			List<Dimension> apart = separated(save, data, server);
 			UnaryOperator<String> place = withoutPaper(save, false);
-			cargo.add(save, "", path -> LEVELS.contains(path) || path.equals(BOOK) ? null : staged(place.apply(path), apart), progress);
+			cargo.add(save, "", path -> LEVELS.contains(path) || path.equals(BOOK) || path.equals(Accounts.FILE) ? null : staged(place.apply(path), apart), progress);
 			for (int i = 0; i < apart.size(); i++) {
 				if (Files.isDirectory(save.resolve("data"))) cargo.add(save.resolve("data"), stage(i) + "/data", path -> path, progress);
 			}
@@ -370,7 +381,9 @@ public final class Worlds {
 					UUID marked = WorldPlayers.marked(data);
 					// Un serveur à plugins a pu tenir ce monde en dernier : il ne met jamais à jour l'hôte de level.dat.
 					players.settle(data, data.containsKey("Bukkit.Version") ? null : level.written);
-					if (host != null) players.toServer(host, marked, !"false".equalsIgnoreCase(properties.get("online-mode")));
+					boolean online = !"false".equalsIgnoreCase(properties.get("online-mode"));
+					if (host != null) players.toServer(host, marked, online);
+					for (Accounts.Played friend : friends(save)) players.toServer(friend, online);
 					writeLevel(level, world);
 					for (int i = 0; i < apart.size(); i++) writeLevel(level, work.path().resolve(stage(i)));
 

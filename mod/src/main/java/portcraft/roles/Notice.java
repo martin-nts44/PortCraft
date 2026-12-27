@@ -14,6 +14,8 @@ enum Notice {
 	KICKED("The host removed you from this world.", "L'hôte t'a expulsé de ce monde."),
 	BANNED("The host banned you from this world.", "L'hôte t'a banni de ce monde."),
 	STOPPED("The host stopped sharing.", "L'hôte a arrêté le partage."),
+	NAME_RESERVED("Another friend already plays here under this name, with a verified account. Sign in with that Microsoft account. If the host can't check accounts, they first have to forget this player in their list.",
+			"Un autre ami joue déjà ici sous ce pseudo, avec un compte vérifié. Connecte-toi avec ce compte Microsoft. Si l'hôte ne peut pas vérifier les comptes, il doit d'abord oublier ce joueur dans sa liste."),
 	WRONG_NAME("Your name isn't the one Portcraft announced. Restart the game, then try again.",
 			"Ton pseudo n'est pas celui annoncé par Portcraft. Relance le jeu, puis réessaie."),
 	ONLY_PORTCRAFT("This world is only open through Portcraft. Ask the host for an invite.",

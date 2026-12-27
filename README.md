@@ -21,11 +21,11 @@ Il faut avoir acheté Minecraft, toi comme tes amis.
 
 1. Installer [Fabric Loader](https://fabricmc.net/use/) pour sa version de Minecraft, ou, en 1.21.1, NeoForge ou Forge (52.1 ou plus récent) si le
    modpack l'utilise.
-2. Télécharger `portcraft-1.3.2.jar` dans les [Releases](https://github.com/martin-nts44/PortCraft/releases), puis le mettre dans le dossier `mods`, à la place
+2. Télécharger `portcraft-1.3.3.jar` dans les [Releases](https://github.com/martin-nts44/PortCraft/releases), puis le mettre dans le dossier `mods`, à la place
    de l'ancienne version s'il y en a une.
 
 Le même fichier sert pour Fabric, de 1.21 à 26.4.1, et pour NeoForge en 1.21.1. Forge 1.21.1 a son propre fichier,
-`portcraft-forge-1.21.1-1.3.2.jar` : il ne marche qu'avec Forge, et l'autre ne marche pas avec lui. Fabric API n'est pas nécessaire. Tout le
+`portcraft-forge-1.21.1-1.3.3.jar` : il ne marche qu'avec Forge, et l'autre ne marche pas avec lui. Fabric API n'est pas nécessaire. Tout le
 monde doit avoir **Portcraft 1.3.0 ou une version plus récente** : une version plus ancienne ne peut pas se connecter à celle-ci.
 
 Le plus simple est d'avoir la même version de Minecraft, le même chargeur et les mêmes mods. Sinon, Portcraft regarde ce qui
@@ -179,8 +179,13 @@ vérifier son compte, y compris si l'hôte a le mod Essential. Portcraft reconna
 Un ami qui réinstalle Minecraft redevient un inconnu. Un joueur banni peut faire pareil : dans ce cas, garde
 « Demander avant l'entrée » activé, ou relance le partage pour changer de code.
 
-**Compte hors ligne.** Si ton jeu est lancé avec un compte hors ligne, il ne peut vérifier le compte d'aucun ami : ils entrent, mais
-avec un inventaire à part. Portcraft te prévient avant le partage. Le remède est de relancer le jeu avec ton compte Microsoft.
+**Compte hors ligne.** Si ton jeu est lancé avec un compte hors ligne, il ne peut vérifier le compte d'aucun ami : ils entrent quand même,
+et Portcraft te prévient avant le partage. Le remède est de relancer le jeu avec ton compte Microsoft.
+
+**Les affaires de tes amis.** Dans ton monde, un ami retrouve son inventaire à chaque visite tant qu'il garde le même pseudo, même si tu
+passes entre-temps d'un compte hors ligne à ton compte Microsoft. Une fois son compte vérifié chez toi, personne d'autre ne peut reprendre
+ses affaires sous son pseudo. S'il change de PC pendant que tu joues hors ligne, oublie-le d'abord dans la liste des joueurs : ses
+affaires restent dans le monde.
 
 **Ce que les rôles ne bloquent pas.** Quelques actions indirectes passent encore : marcher sur une plaque de pression,
 tirer une flèche sur un bouton en bois, repousser un joueur sans le blesser, ramasser des objets au sol.

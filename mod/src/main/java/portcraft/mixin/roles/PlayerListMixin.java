@@ -24,6 +24,7 @@ abstract class PlayerListMixin {
 
 	@Inject(method = "placeNewPlayer", at = @At("RETURN"))
 	private void portcraft$entered(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo info) {
+		if (connection.isMemoryConnection()) Players.hostEntered(player);
 		Players.entered(player);
 		FriendLimits.entered(((PlayerList) (Object) this).getServer(), player);
 	}

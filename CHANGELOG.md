@@ -2,6 +2,17 @@
 
 Les fichiers à installer sont dans les [Releases](https://github.com/martin-nts44/PortCraft/releases).
 
+## 1.3.3 (27/12/2026)
+
+**L'inventaire de tes amis**
+
+- Un ami garde son inventaire tant qu'il garde le même pseudo, même si tu passes d'un compte hors ligne à ton compte Microsoft. Avant, Minecraft le prenait pour un nouveau joueur et il revenait les mains vides.
+- Une fois son compte vérifié chez toi, personne d'autre ne peut reprendre ses affaires sous son pseudo.
+- S'il change de PC ou réinstalle pendant que tu joues hors ligne, il peut être refusé : oublie-le dans la liste des joueurs, et il pourra revenir. Ses affaires restent dans le monde.
+- Quand tu copies un monde solo vers un serveur, les amis déjà venus y retrouvent leurs affaires, si le serveur peut reconnaître leur compte.
+
+Seul l'hôte a besoin de la 1.3.3. Elle peut jouer avec la 1.3.0 et les suivantes.
+
 ## 1.3.2 (27/12/2026)
 
 **Les skins**

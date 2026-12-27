@@ -2,7 +2,6 @@ package portcraft.client;
 
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
@@ -99,8 +98,7 @@ final class SoloWorld implements Place {
 	@Override
 	public void shared(HostSession session) {
 		Players.guests(session::guestAt, openedByUs);
-		UUID host = Minecraft.getInstance().getUser().getProfileId();
-		server.execute(() -> Players.hideLocalSkin(server, host));
+		server.execute(() -> Players.hideLocalSkin(server));
 	}
 
 	@Override
@@ -150,9 +148,8 @@ final class SoloWorld implements Place {
 	@Override
 	public void tell(Minecraft minecraft, Component message, Component brief) {
 		if (minecraft.player == null) return;
-		UUID host = minecraft.player.getUUID();
 		server.execute(() -> {
-			ServerPlayer player = server.getPlayerList().getPlayer(host);
+			ServerPlayer player = Players.host(server);
 			if (player != null) player.sendSystemMessage(message, false);
 		});
 	}

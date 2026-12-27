@@ -4,11 +4,13 @@
 	"plugin": "portcraft.roles.MixinSet",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"ChatKeyMixin",
 		"ChunkMapMixin",
 		"EntityMixin",
 		"FarmlandMixin",
 		"IntegratedPlayerListMixin",
 		"ItemStackMixin",
+		"LoginMixin",
 		"MinecraftServerMixin",
 		"PlayerAccessor",
 		"PlayerListMixin",

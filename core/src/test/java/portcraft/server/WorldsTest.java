@@ -39,6 +39,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
+import portcraft.core.Account;
+import portcraft.core.Accounts;
+
 import portcraft.core.Replace;
 import portcraft.server.ServerException.Reason;
 
@@ -838,6 +841,24 @@ class WorldsTest {
 			assertEquals("{\"serveur\": 1}", Files.readString(back.resolve(players + "stats/" + HOST + ".json")));
 			assertEquals("{\"nether\": 1}", Files.readString(back.resolve(players + "advancements/" + HOST + ".json")));
 			assertEquals(7, recent ? 7 : level(back.resolve("playerdata/" + FRIEND + ".dat")));
+			Setup.discard(directory, server.directory());
+		}
+	}
+
+	@Test
+	void friendsKeepTheirThingsOnTheServer() throws IOException {
+		UUID real = UUID.fromString("44444444-5555-4666-8777-888888888888");
+		for (boolean online : new boolean[] {true, false}) {
+			SavedServer server = server(ServerKind.PLUGINS, "1.21.1");
+			write(server.directory().resolve("server.properties"), "online-mode=" + online + "\n");
+			Path save = oldSave("Amis " + online);
+			write(save.resolve(Accounts.FILE), "{\"format\": 1, \"players\": [{\"key\": \"k\", \"name\": \"Alex\", \"account\": \"" + FRIEND + "\", \"mojang\": \"" + real + "\"}]}");
+			Worlds.toServer(save, server, STEVE, new Progress());
+			UUID seen = online ? real : Account.invented("Alex");
+			Path file = server.directory().resolve("world/playerdata/" + seen + ".dat");
+			assertEquals(7, level(file), "il arriverait les mains vides");
+			assertEquals(seen, Nbt.uuid(Nbt.read(file).root()));
+			assertFalse(Files.exists(server.directory().resolve("world/" + Accounts.FILE)));
 			Setup.discard(directory, server.directory());
 		}
 	}
