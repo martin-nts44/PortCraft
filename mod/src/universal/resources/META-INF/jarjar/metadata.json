@@ -5,6 +5,12 @@
 			"version": { "range": "[${version},)", "artifactVersion": "${version}" },
 			"path": "META-INF/jarjar/${neojar}",
 			"isObfuscated": false
+		},
+		{
+			"identifier": { "group": "maven.modrinth", "artifact": "skinrestorer" },
+			"version": { "range": "[${skinsVersion},)", "artifactVersion": "${skinsVersion}" },
+			"path": "META-INF/jarjar/${skins}",
+			"isObfuscated": false
 		}
 	]
 }

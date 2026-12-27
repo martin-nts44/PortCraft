@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
+import com.mojang.authlib.GameProfile;
 import io.netty.channel.local.LocalAddress;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.LevelResource;
 import portcraft.core.Doorman;
 import portcraft.core.Guest;
+import portcraft.mixin.roles.PlayerAccessor;
 import portcraft.world.FriendLimits;
 
 /**
@@ -182,6 +184,17 @@ public final class Players {
 	public static boolean onlyGuests() {
 		Players players = current;
 		return players != null && players.sharing && exclusive;
+	}
+
+	/**
+	 * Un lanceur hors ligne range le skin de l'hôte sur ce PC : ses amis ne peuvent pas l'ouvrir, mais ils en recevraient l'adresse, avec le
+	 * chemin du fichier. Elle n'est donc plus transmise. L'hôte garde ce skin dans son propre jeu, qui l'a déjà reçu.
+	 * Sur le fil du serveur.
+	 */
+	public static void hideLocalSkin(MinecraftServer server, UUID host) {
+		ServerPlayer player = server.getPlayerList().getPlayer(host);
+		if (player == null || !Profiles.onlyHere(player.getGameProfile())) return;
+		((PlayerAccessor) player).portcraft$setGameProfile(new GameProfile(player.getUUID(), player.getScoreboardName()));
 	}
 
 	/** Avant l'entrée en jeu : à partir d'ici, le rôle s'applique. */

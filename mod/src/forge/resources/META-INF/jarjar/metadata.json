@@ -5,6 +5,12 @@
 			"version": { "range": "[${mixinextras},)", "artifactVersion": "${mixinextras}" },
 			"path": "META-INF/jarjar/mixinextras-forge-${mixinextras}.jar",
 			"isObfuscated": false
+		},
+		{
+			"identifier": { "group": "maven.modrinth", "artifact": "skinrestorer" },
+			"version": { "range": "[${skins},)", "artifactVersion": "${skins}" },
+			"path": "META-INF/jarjar/skinrestorer-forge-${skins}.jar",
+			"isObfuscated": false
 		}
 	]
 }

@@ -368,12 +368,24 @@ class ModrinthTest {
 		assertTrue(site.last().contains("TsLS8Py5"));
 		Modrinth.suggestions(server(ServerKind.MODS, "Fabric", "1.21.1"));
 		assertTrue(site.last().contains("project_type:mod") && site.last().contains("fALzjamp") && !site.last().contains("P1OZGk5p"));
+		assertTrue(site.last().contains("ghrZDhGW") && !site.last().contains("TsLS8Py5"), "le mod, et non le plugin du même genre");
+	}
+
+	@Test
+	void suggestsOnlyOneToolToPrepareTheMap() throws Exception {
+		String chunky = "{\"project_id\":\"fALzjamp\",\"slug\":\"chunky\",\"title\":\"Chunky\"}";
+		String horizons = "{\"project_id\":\"uCdwusMi\",\"slug\":\"distanthorizons\",\"title\":\"Distant Horizons\"}";
+		SavedServer server = server(ServerKind.MODS, "Fabric", "1.21.1");
+		site.search = "{\"hits\":[" + chunky + "," + horizons + "],\"total_hits\":2}";
+		assertEquals(List.of("Distant Horizons"), Modrinth.suggestions(server).stream().map(Project::title).toList());
+		site.search = "{\"hits\":[" + chunky + "],\"total_hits\":1}";
+		assertEquals(List.of("Chunky"), Modrinth.suggestions(server).stream().map(Project::title).toList());
 	}
 
 	@Test
 	void suggestsWithoutTheNetwork() throws Exception {
 		site.status = 500;
-		assertEquals(List.of("LuckPerms", "HuskHomes", "Chunky", "CoreProtect", "VeinMiner", "AxGraves", "GSit", "WorldEdit", "InvSee++", "ViaVersion",
+		assertEquals(List.of("LuckPerms", "HuskHomes", "Distant Horizons Support", "Chunky", "CoreProtect", "VeinMiner", "AxGraves", "GSit", "WorldEdit", "InvSee++", "ViaVersion",
 				"ViaBackwards"), titles("1.21.1"));
 		assertTrue(titles("1.21.11").contains("EssentialsX"));
 		assertFalse(titles("1.21.11").contains("HuskHomes"), "EssentialsX fait déjà la même chose");

@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "${id}",
+	"version": "${version}",
+	"name": "Portcraft (skins)",
+	"description": "Apporte SkinRestorer, de Lionarius (licence MIT), pour que les joueurs hors ligne aient un skin dans ton monde.",
+	"icon": "assets/portcraft/icon.png",
+	"license": "All Rights Reserved",
+	"environment": "client",
+	"depends": { "minecraft": "${minecraft}" },
+	"jars": [{ "file": "META-INF/jars/skinrestorer.jar" }],
+	"custom": {
+		"modmenu": { "badges": ["library"], "parent": "portcraft" }
+	}
+}

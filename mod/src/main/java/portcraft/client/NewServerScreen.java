@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -22,6 +24,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.storage.LevelSummary;
 import portcraft.Platform;
+import portcraft.core.Account;
+import portcraft.server.Addition;
 import portcraft.server.Found;
 import portcraft.server.Installer;
 import portcraft.server.Installer.Choice;
@@ -49,7 +53,15 @@ public final class NewServerScreen extends ColumnScreen {
 	private static final int NAME_LABEL = 36;
 
 	/** Ce que Portcraft ajoute au serveur, si le joueur le veut. */
-	enum Extra { LUCKPERMS, OTHER_VERSIONS }
+	enum Extra {
+		LUCKPERMS(null), OTHER_VERSIONS(null), SKINS(Addition.OFFLINE_ACCOUNTS), HORIZONS(Addition.DISTANT_HORIZONS);
+
+		private final Addition addition;
+
+		Extra(Addition addition) {
+			this.addition = addition;
+		}
+	}
 
 	/**
 	 * Le serveur choisi.
@@ -89,7 +101,7 @@ public final class NewServerScreen extends ColumnScreen {
 	/** La survie à copier, ou {@code null} pour un monde neuf. */
 	private Path world;
 	private String worldName;
-	private final Set<Extra> extras = EnumSet.of(Extra.LUCKPERMS);
+	private final Set<Extra> extras = usual();
 	/** Zéro : la valeur conseillée pour le type choisi. */
 	private int memory;
 	/** {@code null} tant qu'ils ne sont pas triés. */
@@ -135,6 +147,13 @@ public final class NewServerScreen extends ColumnScreen {
 		BuiltInRegistries.ENTITY_TYPE.keySet().forEach(id -> names.add(id.getNamespace()));
 		names.removeAll(Set.of("minecraft", "neoforge", "forge", "fabric", "c"));
 		return List.copyOf(names);
+	}
+
+	/** Ce qui est coché d'avance. Jamais {@link Extra#SKINS} : couper la vérification des comptes est toujours le choix du joueur. */
+	private static Set<Extra> usual() {
+		Set<Extra> usual = EnumSet.of(Extra.LUCKPERMS);
+		if (Platform.isModLoaded("distanthorizons")) usual.add(Extra.HORIZONS);
+		return usual;
 	}
 
 	List<Choice> choices() {
@@ -197,11 +216,17 @@ public final class NewServerScreen extends ColumnScreen {
 			// Rien ne traduit ce qu'ajoutent des mods, et un serveur à mods les reçoit.
 			case OTHER_VERSIONS -> type.kind().mods() && (!content.isEmpty() || untranslatable.getNow(false)) ? ServerText.OTHERS_NOT_CONTENT
 					: OtherVersionsScreen.unavailable(type.kind(), type.brand(), type.version());
+			case SKINS, HORIZONS -> extra.addition.available(type.kind(), type.brand(), type.version()) ? null : ServerText.ADDITION_NONE;
 		};
 	}
 
 	boolean wants(Extra extra) {
 		return type != null && extras.contains(extra) && missing(extra) == null;
+	}
+
+	/** Vrai si le type choisi charge des plugins. */
+	boolean plugins() {
+		return type.kind().plugins();
 	}
 
 	void want(Extra extra, boolean wanted) {
@@ -210,10 +235,17 @@ public final class NewServerScreen extends ColumnScreen {
 	}
 
 	private Component options() {
-		boolean luckPerms = wants(Extra.LUCKPERMS);
-		boolean versions = wants(Extra.OTHER_VERSIONS);
-		SetupText chosen = luckPerms && versions ? SetupText.TWO_OPTIONS : luckPerms ? SetupText.OPTION_LUCKPERMS : versions ? SetupText.OPTION_VERSIONS : SetupText.NO_OPTION;
-		return SetupText.OPTIONS.get(chosen.get().getString());
+		List<Extra> chosen = Stream.of(Extra.values()).filter(this::wants).toList();
+		return SetupText.OPTIONS.get((chosen.isEmpty() ? SetupText.NO_OPTION.get() : chosen.size() > 1 ? SetupText.SOME_OPTIONS.get(chosen.size()) : switch (chosen.getFirst()) {
+			case LUCKPERMS -> SetupText.OPTION_LUCKPERMS.get();
+			case OTHER_VERSIONS -> SetupText.OPTION_VERSIONS.get();
+			case SKINS -> SetupText.OPTION_SKINS.get();
+			case HORIZONS -> SetupText.OPTION_HORIZONS.get();
+		}).getString());
+	}
+
+	private Set<Addition> additions() {
+		return Stream.of(Extra.values()).filter(extra -> extra.addition != null && wants(extra)).map(extra -> extra.addition).collect(Collectors.toSet());
 	}
 
 	@Override
@@ -246,6 +278,10 @@ public final class NewServerScreen extends ColumnScreen {
 			Component advice = LocalServers.busy() ? ServerText.MEMORY_WHILE_RUNNING.get().withStyle(ChatFormatting.YELLOW)
 					: ServerText.of(now.advice(type.kind(), chosen), type.kind());
 			text(SetupText.MEMORY_USE.get(ServerText.size(Memory.realUse(chosen))).append(" ").append(advice));
+		}
+		// Dit avant la création : sinon il ne le découvrirait qu'à la porte de son serveur.
+		if (type != null && !wants(Extra.SKINS) && Account.offline(minecraft.getUser().getProfileId())) {
+			text(SetupText.HOST_OFFLINE.get().withStyle(ChatFormatting.YELLOW));
 		}
 		boolean refused = type != null && Setup.refuses(LocalServers.folder(), type.kind());
 		if (refused) text(SetupText.REFUSED_FOLDER.get().withStyle(ChatFormatting.RED));
@@ -380,7 +416,8 @@ public final class NewServerScreen extends ColumnScreen {
 	}
 
 	private void presentPrograms(Component warning) {
-		go(new SetupReadyScreen(this, type, wants(Extra.LUCKPERMS), wants(Extra.OTHER_VERSIONS), agreed, warning, () -> {
+		List<Setup.Program> programs = Setup.programs(type.choice(), type.kind(), type.brand(), wants(Extra.LUCKPERMS), wants(Extra.OTHER_VERSIONS), additions());
+		go(new SetupReadyScreen(this, type, programs, agreed, warning, () -> {
 			if (agreed) install();
 			else go(new EulaScreen(this, () -> {
 				agreed = true;
@@ -392,7 +429,7 @@ public final class NewServerScreen extends ColumnScreen {
 	private void install() {
 		Setup.Plan plan = new Setup.Plan(finalName(), type.choice(), type.jar(), type.version(), memory(), world,
 				new Worlds.Host(minecraft.getUser().getName(), minecraft.getUser().getProfileId()),
-				type.kind().mods() ? List.copyOf(copied) : List.of(), wants(Extra.LUCKPERMS), wants(Extra.OTHER_VERSIONS), agreed);
+				type.kind().mods() ? List.copyOf(copied) : List.of(), wants(Extra.LUCKPERMS), wants(Extra.OTHER_VERSIONS), additions(), agreed);
 		Path folder = LocalServers.folder();
 		ServerBook book = LocalServers.book();
 		Path java = RunningServer.java();
@@ -421,6 +458,15 @@ public final class NewServerScreen extends ColumnScreen {
 		} else if (done.otherVersions() != null) {
 			addMissing(done.otherVersions(), notes);
 		}
+		done.additions().forEach((addition, added) -> {
+			if (added.missing() == null) {
+				addMissing(added.installed(), notes);
+				return;
+			}
+			Sharing.LOGGER.warn("Serveurs : {} pas installé", addition, added.missing());
+			notes.add(ServerText.of(added.missing().reason()).get().withStyle(ChatFormatting.YELLOW));
+			notes.add((addition == Addition.OFFLINE_ACCOUNTS ? SetupText.WITHOUT_SKINS : SetupText.WITHOUT_HORIZONS).get());
+		});
 		go(notes.isEmpty() ? sheet : new SetupNoticeScreen(sheet, SetupText.CREATED.get(), notes,
 				new SetupNoticeScreen.Action(SetupText.SEE_SERVER.get(), () -> go(sheet))));
 	}

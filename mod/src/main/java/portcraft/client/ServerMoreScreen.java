@@ -20,6 +20,7 @@ import portcraft.server.HostRights;
 import portcraft.server.LuckPerms;
 import portcraft.server.ModContent;
 import portcraft.server.OtherVersions;
+import portcraft.server.Pregeneration;
 import portcraft.server.RunningServer;
 import portcraft.server.RunningServer.Phase;
 import portcraft.server.SavedServer;
@@ -47,7 +48,7 @@ final class ServerMoreScreen extends ColumnScreen {
 	private Object shown;
 
 	/** Ce que dit le dossier du serveur, lu hors du fil du jeu. */
-	private record Facts(boolean folder, boolean luckPerms, boolean world, boolean statistics, boolean otherVersions) {
+	private record Facts(boolean folder, boolean luckPerms, boolean world, boolean statistics, boolean otherVersions, boolean map) {
 		static Facts of(SavedServer server) {
 			boolean statistics;
 			try {
@@ -55,7 +56,8 @@ final class ServerMoreScreen extends ColumnScreen {
 			} catch (IOException e) {
 				statistics = true;
 			}
-			return new Facts(Files.isDirectory(server.directory()), LuckPerms.installed(server), Worlds.hasWorld(server), statistics, OtherVersions.installed(server));
+			return new Facts(Files.isDirectory(server.directory()), LuckPerms.installed(server), Worlds.hasWorld(server), statistics, OtherVersions.installed(server),
+					Pregeneration.available(server));
 		}
 	}
 
@@ -80,7 +82,7 @@ final class ServerMoreScreen extends ColumnScreen {
 		SavedServer server = server();
 		if (server != null && (facts == null || factsAt != ServerScreen.phaseOf(server))) {
 			factsAt = ServerScreen.phaseOf(server);
-			facts = LocalServers.later(() -> Facts.of(server)).exceptionally(e -> new Facts(true, false, false, true, false));
+			facts = LocalServers.later(() -> Facts.of(server)).exceptionally(e -> new Facts(true, false, false, true, false, false));
 		}
 		shown = state();
 		if (server == null) {
@@ -113,9 +115,20 @@ final class ServerMoreScreen extends ColumnScreen {
 				row(otherVersionsButton(server, known), statisticsButton(server, known, stopped));
 				button(Text.BACK.get(), this::onClose);
 			} else {
-				row(otherVersionsButton(server, known), button(Text.BACK.get(), CELL, this::onClose));
+				row(otherVersionsButton(server, known), mapButton(server, known, run));
+				button(Text.BACK.get(), this::onClose);
 			}
 		}
+	}
+
+	/** Seulement sur un serveur à mods : le plugin du même nom n'a pas cette commande. */
+	private Button mapButton(SavedServer server, Facts known, RunningServer run) {
+		Button map = button(ServerText.MAP.get(), CELL, () -> go(new MapScreen(this, server)));
+		if (known == null) ServerScreen.disable(map, ServerText.WORKING_LOOKING);
+		else if (!known.map) ServerScreen.disable(map, ServerText.MAP_WITHOUT);
+		else if (run == null || run.phase() != Phase.READY) ServerScreen.disable(map, ServerText.START_FIRST);
+		else map.setTooltip(Tooltip.create(ServerText.MAP_HELP.get()));
+		return map;
 	}
 
 	private Button otherVersionsButton(SavedServer server, Facts known) {

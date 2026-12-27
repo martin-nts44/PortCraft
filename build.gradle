@@ -59,6 +59,7 @@ subprojects { p ->
 	}
 }
 
+apply from: 'gradle/skins.gradle'
 apply from: 'gradle/neoforge.gradle'
 if (hasProperty('forge')) apply from: 'gradle/forge.gradle'
 
@@ -76,13 +77,15 @@ tasks.register('universalJar', Zip) {
 	reproducibleFileOrder = true
 
 	def names = families.collect { "${it.id}-${project.version}.jar".toString() }
+	def boxes = skinsBoxes.collect { it.flatMap { box -> box.archiveFileName } }
+	def skins = "skinrestorer-neoforge-${skinsVersion}.jar".toString()
 	def neojar = "portcraft-neoforge-mc${neoforge_minecraft.replace('.', '-')}-${project.version}.jar".toString()
 	from('mod/src/universal/resources') {
 		def values = [
 			version: project.version,
 			minecraft: groovy.json.JsonOutput.toJson(families.collect { it.range }),
-			jars: groovy.json.JsonOutput.toJson(names.collect { [file: "META-INF/jars/$it".toString()] }),
-			neojar: neojar, neominecraft: "[$neoforge_minecraft]".toString(),
+			jars: groovy.json.JsonOutput.toJson((names + boxes*.get()).collect { [file: "META-INF/jars/$it".toString()] }),
+			neojar: neojar, skins: skins, skinsVersion: skinsVersion, neominecraft: "[$neoforge_minecraft]".toString(),
 		]
 		inputs.properties(values)
 		filteringCharset = 'UTF-8'
@@ -92,6 +95,11 @@ tasks.register('universalJar', Zip) {
 		into 'META-INF/jarjar'
 		rename { neojar }
 	}
+	from(skinsFor(project, 'neoforge')) {
+		into 'META-INF/jarjar'
+		rename { skins }
+	}
+	from(skinsBoxes) { into 'META-INF/jars' }
 	from('mod/src/main/resources') { include 'assets/**' }
 	families.eachWithIndex { family, i ->
 		def p = findProject(":mc-${family.build}")

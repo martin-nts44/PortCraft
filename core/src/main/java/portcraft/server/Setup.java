@@ -16,8 +16,10 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -53,18 +55,20 @@ public final class Setup {
 	 * @param host pour qu'il retrouve sur le serveur son inventaire et sa place dans le monde copié
 	 * @param mods à copier dans le dossier de mods du serveur
 	 * @param otherVersions vrai pour accepter aussi des amis d'une autre version du jeu, voir {@link OtherVersions}
+	 * @param additions le reste de ce que le joueur a coché
 	 * @param agreed vrai si le joueur vient d'accepter le contrat de Minecraft : sans cela, rien n'est téléchargé
 	 */
 	public record Plan(String name, Choice choice, Path jar, String gameVersion, int memoryMb, Path world, Worlds.Host host, List<Path> mods, boolean luckPerms,
-			boolean otherVersions, boolean agreed) {
+			boolean otherVersions, Set<Addition> additions, boolean agreed) {
 		public Plan {
 			mods = List.copyOf(mods);
+			additions = Set.copyOf(additions);
 		}
 
 		/** Sans amis d'une autre version. */
 		public Plan(String name, Choice choice, Path jar, String gameVersion, int memoryMb, Path world, Worlds.Host host, List<Path> mods,
 				boolean luckPerms, boolean agreed) {
-			this(name, choice, jar, gameVersion, memoryMb, world, host, mods, luckPerms, false, agreed);
+			this(name, choice, jar, gameVersion, memoryMb, world, host, mods, luckPerms, false, Set.of(), agreed);
 		}
 	}
 
@@ -75,9 +79,10 @@ public final class Setup {
 	 * @param missing pourquoi LuckPerms manque alors que le joueur le voulait, ou {@code null}
 	 * @param otherVersions ce qu'il faut savoir sur les outils installés pour les autres versions du jeu, ou {@code null}
 	 * @param sameVersionOnly pourquoi ces outils manquent alors que le joueur les voulait, ou {@code null}
+	 * @param additions les autres ajouts voulus, installés ou non
 	 */
 	public record Done(SavedServer server, Modrinth.Installed luckPerms, ServerException missing, Modrinth.Installed otherVersions,
-			ServerException sameVersionOnly) {
+			ServerException sameVersionOnly, Map<Addition, Added> additions) {
 	}
 
 	/** Un programme que Portcraft n'a pas écrit, à présenter au joueur avant de le télécharger. */
@@ -97,14 +102,16 @@ public final class Setup {
 		Modrinth.Installed installLuckPerms(SavedServer server, Progress progress) throws ServerException;
 
 		Modrinth.Installed installOtherVersions(SavedServer server, Progress progress) throws ServerException;
+
+		Modrinth.Installed installAddition(Addition addition, SavedServer server, Progress progress) throws ServerException;
 	}
 
 	private interface Extra {
 		Modrinth.Installed install(SavedServer server, Progress progress) throws ServerException;
 	}
 
-	/** Un ajout voulu par le joueur : installé, ou la raison de son absence. */
-	private record Added(Modrinth.Installed installed, ServerException missing) {
+	/** Un ajout voulu par le joueur : installé, ou la raison de son absence. L'un des deux est {@code null}. */
+	public record Added(Modrinth.Installed installed, ServerException missing) {
 	}
 
 	private static final Steps REAL = new Steps() {
@@ -136,6 +143,11 @@ public final class Setup {
 		@Override
 		public Modrinth.Installed installOtherVersions(SavedServer server, Progress progress) throws ServerException {
 			return OtherVersions.install(server, progress);
+		}
+
+		@Override
+		public Modrinth.Installed installAddition(Addition addition, SavedServer server, Progress progress) throws ServerException {
+			return addition.install(server, progress);
 		}
 	};
 
@@ -186,7 +198,7 @@ public final class Setup {
 	 * @param choice {@code null} pour un fichier que le joueur a déjà
 	 * @param kind avec {@code brand}, ce qu'est ce serveur : sur Fabric, les ajouts en demandent d'autres
 	 */
-	public static List<Program> programs(Choice choice, ServerKind kind, String brand, boolean luckPerms, boolean otherVersions) {
+	public static List<Program> programs(Choice choice, ServerKind kind, String brand, boolean luckPerms, boolean otherVersions, Set<Addition> additions) {
 		List<Program> all = new ArrayList<>();
 		if (choice != null) {
 			Flavor flavor = choice.flavor();
@@ -202,6 +214,7 @@ public final class Setup {
 		if (fabric && (luckPerms || otherVersions)) {
 			all.add(new Program("Fabric API", "FabricMC", "Apache-2.0", "https://modrinth.com/mod/fabric-api"));
 		}
+		for (Addition addition : Addition.values()) if (additions.contains(addition)) all.add(addition.program(kind));
 		return all;
 	}
 
@@ -234,13 +247,17 @@ public final class Setup {
 			if (found.kind().mods() && !plan.mods.isEmpty()) steps.copyMods(plan.mods, server, progress);
 			Added luckPerms = add(plan.luckPerms, steps::installLuckPerms, server, progress);
 			Added otherVersions = add(plan.otherVersions, steps::installOtherVersions, server, progress);
+			Map<Addition, Added> additions = new EnumMap<>(Addition.class);
+			for (Addition addition : Addition.values()) {
+				if (plan.additions.contains(addition)) additions.put(addition, add(true, (to, on) -> steps.installAddition(addition, to, on), server, progress));
+			}
 			// Les serveurs ne notent que des chemins relatifs à leur dossier : changer son nom avant le premier lancement ne casse rien.
 			mark(directory, plan.name, plan.memoryMb, directory.getFileName().toString());
 			home = settle(work, servers, plan.name, progress);
 			SavedServer saved = book.add(plan.name, new Found(home, found.launch(), found.kind(), found.brand(), found.gameVersion()), plan.memoryMb, true);
 			complete = true;
 			unmark(home);
-			return new Done(saved, luckPerms.installed, luckPerms.missing, otherVersions.installed, otherVersions.missing);
+			return new Done(saved, luckPerms.installed, luckPerms.missing, otherVersions.installed, otherVersions.missing, additions);
 		} catch (ServerException e) {
 			throw e;
 		} catch (IOException e) {
@@ -393,7 +410,8 @@ public final class Setup {
 		properties.set("enable-query", "false");
 		// Par le relais, tout le monde arrive de 127.0.0.1 : ce contrôle refuserait les amis.
 		properties.set("prevent-proxy-connections", "false");
-		properties.set("online-mode", "true");
+		// Un compte hors ligne ne peut pas être vérifié : l'hôte lui-même resterait dehors. Portcraft contrôle alors le pseudo de ses invités.
+		properties.set("online-mode", Boolean.toString(!plan.additions.contains(Addition.OFFLINE_ACCOUNTS)));
 		// Vrai par défaut depuis la 26.3. C'est Portcraft qui demande à l'hôte qui peut entrer.
 		properties.set("white-list", "false");
 		// Sinon, seul l'hôte pourrait construire autour du point d'apparition, comme jamais en solo.

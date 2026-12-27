@@ -99,6 +99,8 @@ final class SoloWorld implements Place {
 	@Override
 	public void shared(HostSession session) {
 		Players.guests(session::guestAt, openedByUs);
+		UUID host = Minecraft.getInstance().getUser().getProfileId();
+		server.execute(() -> Players.hideLocalSkin(server, host));
 	}
 
 	@Override

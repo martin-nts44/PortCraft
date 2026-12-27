@@ -2,6 +2,27 @@
 
 Les fichiers à installer sont dans les [Releases](https://github.com/martin-nts44/PortCraft/releases).
 
+## 1.3.2 (27/12/2026)
+
+**Les skins**
+
+- Les joueurs avec un compte hors ligne ont enfin un skin que tout le monde voit : celui du compte Mojang qui porte leur pseudo, s'il existe.
+- Chacun peut en choisir un autre avec la commande `/skin set`.
+- Rien à installer : le mod libre SkinRestorer, de Lionarius, est inclus. Seul l'hôte doit avoir la 1.3.2. Pas encore pour Minecraft 26.4.1.
+
+**Tes serveurs**
+
+- **Préparer la carte** : crée le terrain d'avance sur un serveur Fabric ou NeoForge, avec Distant Horizons à la place de Chunky, car les deux se gênent.
+- Distant Horizons peut être ajouté dès la création du serveur.
+- Nouvelle option **Ne pas vérifier les comptes, et rendre les skins**, jamais cochée d'avance.
+- Si ton jeu est lancé avec un compte hors ligne, Portcraft te prévient avant de créer un serveur qui te refuserait.
+
+**Corrigé**
+
+- Avec un compte hors ligne, l'adresse du skin de l'hôte pouvait contenir un chemin de fichier de son PC. Elle n'est plus envoyée à ses amis.
+
+La 1.3.2 peut jouer avec la 1.3.0 et la 1.3.1.
+
 ## 1.3.1 (27/12/2026)
 
 **Nouveau**

@@ -21,12 +21,12 @@ Il faut avoir acheté Minecraft, toi comme tes amis.
 
 1. Installer [Fabric Loader](https://fabricmc.net/use/) pour sa version de Minecraft, ou, en 1.21.1, NeoForge ou Forge (52.1 ou plus récent) si le
    modpack l'utilise.
-2. Télécharger `portcraft-1.3.1.jar` dans les [Releases](https://github.com/martin-nts44/PortCraft/releases), puis le mettre dans le dossier `mods`, à la place
+2. Télécharger `portcraft-1.3.2.jar` dans les [Releases](https://github.com/martin-nts44/PortCraft/releases), puis le mettre dans le dossier `mods`, à la place
    de l'ancienne version s'il y en a une.
 
 Le même fichier sert pour Fabric, de 1.21 à 26.4.1, et pour NeoForge en 1.21.1. Forge 1.21.1 a son propre fichier,
-`portcraft-forge-1.21.1-1.3.1.jar` : il ne marche qu'avec Forge, et l'autre ne marche pas avec lui. Fabric API n'est pas nécessaire. Tout le
-monde doit avoir **Portcraft 1.3.0 ou 1.3.1** : une version plus ancienne ne peut pas se connecter à celle-ci.
+`portcraft-forge-1.21.1-1.3.2.jar` : il ne marche qu'avec Forge, et l'autre ne marche pas avec lui. Fabric API n'est pas nécessaire. Tout le
+monde doit avoir **Portcraft 1.3.0 ou une version plus récente** : une version plus ancienne ne peut pas se connecter à celle-ci.
 
 Le plus simple est d'avoir la même version de Minecraft, le même chargeur et les mêmes mods. Sinon, Portcraft regarde ce qui
 diffère et te dit quoi faire : voir [Si vos mods ne sont pas les mêmes](#si-vos-mods-ne-sont-pas-les-mêmes), et les autres versions
@@ -73,6 +73,20 @@ Sinon, il te montre la liste, et tu choisis mod par mod :
 **Fabric, NeoForge et Forge ensemble.** Vous pouvez jouer ensemble, sans ralentissement, si aucun mod n'est exigé des deux côtés. Un mod qui ajoute des
 blocs ou des objets n'existe que pour son chargeur, et rien ne le traduit : Portcraft propose alors l'installation à part.
 
+## Les skins
+
+Avec un compte Microsoft, rien à faire. Avec un compte hors ligne, Minecraft ne sait pas quel skin montrer aux autres : tout le monde a
+l'apparence d'origine. Portcraft contient donc [SkinRestorer](https://modrinth.com/mod/skinrestorer), un mod libre de Lionarius. Il n'y a rien à
+installer, et seul l'hôte doit avoir au moins Portcraft 1.3.2.
+
+- **À l'entrée d'un joueur hors ligne**, l'hôte cherche chez Mojang le skin du compte qui porte ce pseudo. S'il n'existe pas, le joueur garde
+  l'apparence d'origine.
+- **Pour en choisir un autre**, chacun peut taper dans le jeu `/skin set mojang <pseudo>`, ou `/skin set web classic "<adresse de l'image>"` (`slim` au lieu
+  de `classic` pour des bras fins). L'image passe par le site MineSkin, puis par Mojang : elle devient visible de tous ceux qui en ont l'adresse.
+- **Un skin choisi dans un lanceur hors ligne** n'existe que sur ton PC : tes amis ne peuvent pas le voir. Mets l'image en ligne et donne son
+  adresse avec la commande ci-dessus.
+- Pas encore pour Minecraft 26.4.1. Les lanceurs qui ont leur propre système de skins, comme TLauncher, ne montrent pas ceux-là.
+
 ## Joueurs et rôles
 
 - **Demander avant l'entrée** : si c'est activé, tu acceptes ou refuses chaque nouveau joueur. Ceux que tu as
@@ -115,6 +129,17 @@ n'installe que ce en quoi tu as confiance. Ce que tu retires va dans un dossier 
 
 **LuckPerms** règle les droits de chaque joueur. La case est cochée quand tu crées un serveur qui peut le charger. Il ne marche pas dans un monde
 solo ouvert. `/lp editor` envoie la liste des joueurs et des droits au site de LuckPerms.
+
+**La vérification des comptes.** Un serveur demande à Mojang si chaque joueur est bien celui qu'il dit être, et refuse les autres, toi compris si ton
+jeu est lancé avec un compte hors ligne. Le mieux est de choisir ton compte Microsoft dans ton lanceur. L'option **Ne pas vérifier les comptes, et
+rendre les skins** coupe ce contrôle et installe SkinRestorer (ou SkinsRestorer sur Paper). Elle n'est jamais cochée d'avance : sans contrôle, quelqu'un
+que tu laisses entrer peut prendre le pseudo d'un autre, même celui d'un admin. Garde « Demander avant l'entrée » activé. Tes joueurs
+doivent de toute façon avoir acheté Minecraft.
+
+**Préparer la carte.** Créer le terrain d'avance évite les ralentissements quand vous explorez. Chunky et Distant Horizons se gênent : le second
+s'arrête pendant que le premier tourne, et ses paysages gardent des trous. Sur un serveur Fabric ou NeoForge, Portcraft propose donc **Distant
+Horizons** (coché d'avance si tu l'as dans ton jeu), qui fait les deux. Une fois le serveur démarré : **Plus...**, puis **Préparer la carte**.
+Dans un monde solo partagé, cette commande n'existe pas : Distant Horizons y dessine de lui-même les paysages autour des joueurs.
 
 **Des amis dans une autre version.** Sur un serveur Paper, fiche du serveur, **Plus...**, puis **Autres versions**. Pour un monde solo, sous Fabric à
 partir de 1.21.11, dans **Héberger un monde**. Portcraft installe ViaVersion et ViaBackwards chez toi ; tes amis n'ont que Portcraft à
@@ -176,7 +201,8 @@ Portcraft n'a pas de serveur à lui et n'envoie rien à son auteur. Il contacte 
 | Cloudflare | Partage et connexion | Adresses IP et volume, jamais le contenu, qui est chiffré |
 | Google (`8.8.8.8`) | Partage ou connexion, seulement si le DNS de Cloudflare ne répond pas | Ton adresse IP et le nom du relais |
 | GitHub | Premier partage | Ton adresse IP |
-| Mojang | Création et démarrage d'un serveur, vérification des comptes | Adresse IP et compte des joueurs |
+| Mojang | Création et démarrage d'un serveur, vérification des comptes, skin d'un joueur hors ligne | Adresse IP et compte des joueurs, pseudo du joueur hors ligne |
+| MineSkin, Ely.by | Seulement si un joueur tape `/skin set` avec une image ou ce site | Ton adresse IP, le pseudo ou l'image |
 | PaperMC, Fabric, NeoForged | Création d'un serveur | Ton adresse IP et la version demandée |
 | Modrinth | Recherche de plugins, tri de tes mods, mods pour rejoindre un ami | Ton adresse IP, tes recherches, les empreintes de mods |
 | CurseForge | Dans ton navigateur, si tu ouvres la page d'un mod | Ce que voit tout site web |
@@ -188,10 +214,11 @@ plugin peut aussi contacter Internet. Le dossier d'un serveur garde les pseudos,
 **Tes mods et tes amis.** Un ami que tu acceptes reçoit, par la liaison chiffrée, la liste des mods qu'il lui faut pour jouer avec toi (nom,
 version, empreinte). La comparaison se fait chez lui : il ne t'envoie que sa version de Minecraft et son chargeur.
 
-## Programmes téléchargés à la demande
+## Programmes des autres
 
-Aucun n'est inclus dans le mod. Chacun vient de son éditeur ou de Modrinth, avec contrôle de son empreinte. Le fichier pour Forge contient seulement
-[MixinExtras](https://github.com/LlamaLad7/MixinExtras), sous licence MIT, dont Portcraft a besoin.
+Un seul est inclus dans les jars, tel quel : [SkinRestorer](https://github.com/Suiranoil/SkinRestorer), de Lionarius, sous licence MIT. Les autres ne
+sont téléchargés que si tu t'en sers. Chacun vient de son éditeur ou de Modrinth, avec contrôle de son empreinte.
+Le fichier pour Forge contient aussi [MixinExtras](https://github.com/LlamaLad7/MixinExtras), sous licence MIT, dont Portcraft a besoin.
 
 | Programme | Licence |
 | --- | --- |
@@ -202,6 +229,8 @@ Aucun n'est inclus dans le mod. Chacun vient de son éditeur ou de Modrinth, ave
 | [Serveur Minecraft](https://www.minecraft.net/en-us/download/server) | Contrat de Mojang |
 | [LuckPerms](https://luckperms.net/) | MIT |
 | [ViaVersion, ViaBackwards et ViaFabric](https://viaversion.com/) | GPL 3 |
+| [Distant Horizons](https://modrinth.com/mod/distanthorizons) | LGPL 3 |
+| [Distant Horizons Support](https://modrinth.com/plugin/distant-horizons-support) et [SkinsRestorer](https://modrinth.com/plugin/skinsrestorer), pour Paper | GPL 3 |
 
 ## Compiler
 
@@ -230,6 +259,7 @@ Le jar est créé dans `build/libs`. Pour vérifier la compilation avec chaque v
 | `mod/src/fabric`, `mod/src/neoforge`, `mod/src/forge` | Ce qui dépend du chargeur de mods |
 | `mod/src/versions` | Code propre à certaines versions, rangé par sujet et par plage de versions |
 | `mod/src/universal` | Description du jar unique, qui contient ceux de chaque version |
+| `mod/src/skins` | Description des boîtes qui contiennent SkinRestorer |
 
 ## Intelligence artificielle
 

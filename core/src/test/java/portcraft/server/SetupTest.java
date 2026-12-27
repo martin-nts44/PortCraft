@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -53,6 +54,7 @@ class SetupTest {
 		private ServerException atLuckPerms;
 		private boolean cancelAtLuckPerms;
 		private ServerException atOtherVersions;
+		private Addition atAddition;
 		private String brand = "Arclight";
 
 		@Override
@@ -105,6 +107,13 @@ class SetupTest {
 			asked.add("autres versions");
 			if (atOtherVersions != null) throw atOtherVersions;
 			return new Modrinth.Installed(List.of(), true, false, List.of());
+		}
+
+		@Override
+		public Modrinth.Installed installAddition(Addition addition, SavedServer server, Progress progress) throws ServerException {
+			asked.add("ajout " + addition);
+			if (addition == atAddition) throw new ServerException(Reason.NETWORK, "coupure");
+			return new Modrinth.Installed(List.of(), true, true, List.of());
 		}
 
 		private static void write(Path file) {
@@ -230,7 +239,7 @@ class SetupTest {
 
 	@Test
 	void acceptsOtherVersionsOnlyIfAsked() throws IOException {
-		Plan plan = new Plan("Entre amis", PAPER, null, "1.21.1", 2048, null, HOST, List.of(), true, true, true);
+		Plan plan = new Plan("Entre amis", PAPER, null, "1.21.1", 2048, null, HOST, List.of(), true, true, Set.of(), true);
 		Done done = create(plan);
 		assertEquals(List.of("installe", "luckperms 1.21.1", "autres versions"), steps.asked);
 		assertFalse(done.otherVersions().stable());
@@ -242,12 +251,53 @@ class SetupTest {
 		assertNull(done.missing());
 		assertEquals(2, book.all().size());
 		assertEquals(List.of("Fabric", "LuckPerms", "ViaFabric", "ViaVersion", "ViaBackwards", "Fabric API"),
-				Setup.programs(FABRIC, ServerKind.MODS, "Fabric", true, true).stream().map(Program::name).toList());
-		assertEquals(List.of("Paper", "ViaVersion", "ViaBackwards"), Setup.programs(PAPER, ServerKind.PLUGINS, "Paper", false, true).stream().map(Program::name).toList());
+				Setup.programs(FABRIC, ServerKind.MODS, "Fabric", true, true, Set.of()).stream().map(Program::name).toList());
+		assertEquals(List.of("Paper", "ViaVersion", "ViaBackwards"), Setup.programs(PAPER, ServerKind.PLUGINS, "Paper", false, true, Set.of()).stream().map(Program::name).toList());
 		// Un serveur Fabric que le joueur a déjà reçoit les mêmes ajouts : tous doivent être annoncés.
 		assertEquals(List.of("LuckPerms", "ViaFabric", "ViaVersion", "ViaBackwards", "Fabric API"),
-				Setup.programs(null, ServerKind.MODS, "Fabric", true, true).stream().map(Program::name).toList());
-		assertEquals(List.of("ViaVersion", "ViaBackwards"), Setup.programs(null, ServerKind.PLUGINS, "Purpur", false, true).stream().map(Program::name).toList());
+				Setup.programs(null, ServerKind.MODS, "Fabric", true, true, Set.of()).stream().map(Program::name).toList());
+		assertEquals(List.of("ViaVersion", "ViaBackwards"), Setup.programs(null, ServerKind.PLUGINS, "Purpur", false, true, Set.of()).stream().map(Program::name).toList());
+	}
+
+	private static Plan with(Choice choice, Addition... additions) {
+		return new Plan("Entre amis", choice, null, "1.21.1", 2048, null, HOST, List.of(), false, false, Set.of(additions), true);
+	}
+
+	@Test
+	void anOfflineHostCanJoinTheirOwnServer() throws IOException {
+		Done done = create(with(FABRIC, Addition.OFFLINE_ACCOUNTS));
+		assertEquals(List.of("installe", "ajout OFFLINE_ACCOUNTS"), steps.asked);
+		ServerProperties properties = ServerProperties.load(done.server().directory());
+		assertEquals("false", properties.get("online-mode"));
+		// Sans vérification, l'entrée doit rester fermée à tout ce qui ne vient pas du relais.
+		assertEquals("127.0.0.1", properties.get("server-ip"));
+		assertNull(done.additions().get(Addition.OFFLINE_ACCOUNTS).missing());
+	}
+
+	@Test
+	void accountsAreCheckedUnlessAskedOtherwise() throws IOException {
+		Done done = create(with(FABRIC, Addition.DISTANT_HORIZONS));
+		assertEquals("true", ServerProperties.load(done.server().directory()).get("online-mode"));
+		assertEquals(Set.of(Addition.DISTANT_HORIZONS), done.additions().keySet());
+		assertEquals(Map.of(), create(plan(PAPER, null, null, List.of(), false)).additions());
+	}
+
+	@Test
+	void aMissingAdditionDoesNotLoseTheServer() throws IOException {
+		steps.atAddition = Addition.OFFLINE_ACCOUNTS;
+		Done done = create(with(PAPER, Addition.DISTANT_HORIZONS, Addition.OFFLINE_ACCOUNTS));
+		assertEquals(Reason.NETWORK, done.additions().get(Addition.OFFLINE_ACCOUNTS).missing().reason());
+		assertNull(done.additions().get(Addition.DISTANT_HORIZONS).missing());
+		assertEquals(List.of("Entre-amis"), folders());
+	}
+
+	@Test
+	void announcesTheAdditions() {
+		Set<Addition> all = Set.of(Addition.values());
+		assertEquals(List.of("Paper", "SkinsRestorer", "Distant Horizons Support"),
+				Setup.programs(PAPER, ServerKind.PLUGINS, "Paper", false, false, all).stream().map(Program::name).toList());
+		assertEquals(List.of("Fabric", "SkinRestorer", "Distant Horizons"),
+				Setup.programs(FABRIC, ServerKind.MODS, "Fabric", false, false, all).stream().map(Program::name).toList());
 	}
 
 	@Test
@@ -498,8 +548,8 @@ class SetupTest {
 
 	@Test
 	void presentsWhatIsDownloaded() {
-		assertEquals(List.of("Paper", "LuckPerms"), Setup.programs(PAPER, ServerKind.PLUGINS, "Paper", true, false).stream().map(Program::name).toList());
-		assertEquals(List.of("Fabric", "LuckPerms", "Fabric API"), Setup.programs(FABRIC, ServerKind.MODS, "Fabric", true, false).stream().map(Program::name).toList());
-		assertEquals(List.of(), Setup.programs(null, ServerKind.HYBRID, "Arclight", false, false));
+		assertEquals(List.of("Paper", "LuckPerms"), Setup.programs(PAPER, ServerKind.PLUGINS, "Paper", true, false, Set.of()).stream().map(Program::name).toList());
+		assertEquals(List.of("Fabric", "LuckPerms", "Fabric API"), Setup.programs(FABRIC, ServerKind.MODS, "Fabric", true, false, Set.of()).stream().map(Program::name).toList());
+		assertEquals(List.of(), Setup.programs(null, ServerKind.HYBRID, "Arclight", false, false, Set.of()));
 	}
 }

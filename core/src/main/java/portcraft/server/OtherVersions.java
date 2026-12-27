@@ -29,10 +29,12 @@ import portcraft.server.ServerException.Reason;
  * même version, et c'est à l'appelant de le contrôler. Lit et écrit des fichiers : hors du fil du jeu.
  */
 public final class OtherVersions {
-	/** Les noms, en minuscules, de ce qui ne sert que chez l'hôte : à ne jamais réclamer à un ami. Voir {@link #hostOnly}. */
-	public static final Set<String> HOST_ONLY = Set.of("viaversion", "viabackwards", "viarewind", "viafabric");
+	/** Les noms, en minuscules, des outils de traduction. Ils ne servent que chez l'hôte : voir {@link #hostOnly}. */
+	private static final Set<String> HOST_ONLY = Set.of("viaversion", "viabackwards", "viarewind", "viafabric");
 	/** Les morceaux que contient ViaFabric, un par famille de versions du jeu. */
 	private static final String PART = "viafabric-mc";
+	/** Inclus dans Portcraft, il donne leur skin aux joueurs hors ligne depuis le PC de l'hôte. */
+	private static final String SKINS = "skinrestorer";
 
 	private static final String VIA_VERSION = "P1OZGk5p";
 	private static final String VIA_BACKWARDS = "NpvuJQoq";
@@ -67,7 +69,7 @@ public final class OtherVersions {
 	/** Vrai pour le nom d'un mod qu'un ami n'a pas besoin d'avoir, même si l'hôte l'a. */
 	public static boolean hostOnly(String id) {
 		String name = JarInfo.lower(id);
-		return HOST_ONLY.contains(name) || name.startsWith(PART);
+		return HOST_ONLY.contains(name) || name.startsWith(PART) || name.equals(SKINS);
 	}
 
 	/** Vrai si ce serveur peut accepter d'autres versions. Ne demande rien au réseau. */

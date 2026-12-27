@@ -23,21 +23,20 @@ final class SetupReadyScreen extends ColumnScreen {
 	private static final int ABOUT = 216;
 
 	private final Type type;
-	private final boolean luckPerms;
-	private final boolean otherVersions;
+	private final List<Program> programs;
 	private final boolean agreed;
 	private final Component warning;
 	private final Runnable next;
 
 	/**
+	 * @param programs ce qui sera téléchargé, voir {@link Setup#programs}
 	 * @param agreed vrai si le contrat de Minecraft est déjà accepté pour ce serveur
 	 * @param warning {@code null} s'il n'y a rien à signaler
 	 */
-	SetupReadyScreen(Screen parent, Type type, boolean luckPerms, boolean otherVersions, boolean agreed, Component warning, Runnable next) {
+	SetupReadyScreen(Screen parent, Type type, List<Program> programs, boolean agreed, Component warning, Runnable next) {
 		super(SetupText.READY_TITLE.get(), parent);
 		this.type = type;
-		this.luckPerms = luckPerms;
-		this.otherVersions = otherVersions;
+		this.programs = grouped(programs);
 		this.agreed = agreed;
 		this.warning = warning;
 		this.next = next;
@@ -46,7 +45,6 @@ final class SetupReadyScreen extends ColumnScreen {
 	@Override
 	protected void fill() {
 		if (type.jar() != null) ownFile();
-		List<Program> programs = grouped(Setup.programs(type.choice(), type.kind(), type.brand(), luckPerms, otherVersions));
 		boolean mojang = type.choice() != null && type.choice().flavor() == Flavor.VANILLA;
 		if (mojang) text(SetupText.READY_MOJANG.get());
 		else if (!programs.isEmpty()) text(SetupText.READY_INTRO.get());

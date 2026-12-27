@@ -1,0 +1,69 @@
+// SkinRestorer, de Lionarius (licence MIT, https://modrinth.com/mod/skinrestorer), est inclus dans nos jars : l'hôte n'a rien à installer
+// pour que les joueurs hors ligne aient un skin. Chaque fichier vient de Modrinth, tel quel, et son empreinte est contrôlée.
+//
+// Pour changer de version : le numéro, puis les identifiants et les empreintes que donne https://api.modrinth.com/v2/project/skinrestorer/version
+
+ext.skinsVersion = '2.11.1'
+
+// Une plage par fichier publié, d'après les versions du jeu que son auteur annonce. Rien pour 26.4.1.
+def published = [
+	'1.21': [id: 'lvRKajvV', range: '>=1.21 <1.21.5-',
+		sha512: '4b4a0e0964923fe74f3ded5c65d8324af1e8522daf0a5e89bd808c19b110373e40faea2b9e6e18f8849b35e58ca3c2127ac71d2abfc56f5b0713acc9cf735776'],
+	'1.21.5': [id: '3Vq7NWh2', range: '>=1.21.5 <1.21.6-',
+		sha512: '0ac50e60ea918f49f3aa78ffd899861bdb2ba6336495d8bc1eb632365d5f617128af15d4d21410dc2d15f72cb1409978f7dfe8bc3e2871f4b27632f94b19e1c7'],
+	'1.21.6': [id: 'lrGOeW4Q', range: '>=1.21.6 <1.21.9-',
+		sha512: '3eea35430b9b2417744ed4bcb7ad4dcdecc5047f8d9b792786cdaad2e8786064ed5cf7a5dc930ce4cc73e39d12099354e50515c366ae5c7dd5f21e0eb74cb528'],
+	'1.21.9': [id: 'dxR3TguO', range: '>=1.21.9 <1.21.11-',
+		sha512: '068d36add5d868d1c2ea8829396489589adcc270a0dd0120e41a5326febe538e94cadf481f19ab09b08a0b169e789d95daa8cb19ffd496021f77cd1ea34ec145'],
+	'1.21.11': [id: 'TnR5nkXO', range: '>=1.21.11 <1.22-',
+		sha512: '0bddd14d2475fdd9ddb7bd184a8b6cd7ae8962993c6e34ad6242b5a7378e549dfc5fdeb2f44d6802d59a95ac1900aeb074e3f8e2c9f5055cd5453b837b31e309'],
+	'26.1': [id: '70iSqmJY', range: '>=26.1 <26.3-',
+		sha512: '75a0c6a8e0e767db021cc4c32012bd6a433e8426384d506e5bb2617810f564878566e47a7150aba7d48cd7b582a85db1cc7c77fa7aa0129f6061ae670d55d813'],
+	'26.3': [id: 'uPYFkQMi', range: '>=26.3 <26.4-',
+		sha512: '5420ca98c018d4b1ef60329c983b8e73ccb034e29175a7660442ca2b24e706c64a15d0afa54a3dc55b188d67623e981aef5e61be36cc57d2fc11d6177b935d3b'],
+	'26.4': [id: 'EqgLiOFw', range: '>=26.4 <26.4.1-',
+		sha512: 'fd243c860b1cd36f7acc414eb38c6b8ea1be57abd5293e1dcf2358937f852b8694906a661d6d7f654854c6e180447914c33153d653941c69a61ec796821c9f58'],
+]
+def others = [
+	neoforge: [id: 'VW4OYPBP',
+		sha512: '3657b23fbbf0148c4a57438cf21f909434d7e1446fcd0c3a539df255781839c7b0e86e903a0800f3104ab6e49fb513d03d6d214977edcc5a17ff5f079b4db13e'],
+	forge: [id: 'kAkxUqbJ',
+		sha512: 'f80013fd41762e4edc5b39fdb481cb6cc55efec16846494a6b8a0b459874502bc29a03b61559b48783ed91a9e34a3efeeae958f21b9329d077a27b167c62767f'],
+]
+
+/** Le fichier de SkinRestorer qui porte cet identifiant, contrôlé au moment de s'en servir. */
+ext.skinsFile = { Project p, Map wanted ->
+	if (p.repositories.findByName('Modrinth') == null) p.repositories.maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content { includeGroup 'maven.modrinth' }
+	}
+	def found = p.configurations.detachedConfiguration(p.dependencies.create("maven.modrinth:skinrestorer:${wanted.id}@jar")).tap { transitive = false }
+	p.provider {
+		def file = found.singleFile
+		if (file.bytes.digest('SHA-512') != wanted.sha512) throw new GradleException("SkinRestorer ${wanted.id} : ce n'est pas le fichier attendu")
+		file
+	}
+}
+ext.skinsFor = { Project p, String loader -> skinsFile(p, others[loader]) }
+
+// Fabric prend, parmi les jars imbriqués, ceux qui conviennent au jeu. Mais SkinRestorer s'annonce pour « cette version ou plus » : le fichier
+// de 1.21 s'offrirait aussi en 26.4. Chacun est donc rangé dans une petite boîte qui, elle, dit la bonne plage.
+ext.skinsBoxes = published.collect { mc, wanted ->
+	def id = "portcraft-skins-mc${mc.replace('.', '-')}".toString()
+	tasks.register("skinsMc${mc.replace('.', '_')}", Zip) {
+		destinationDirectory = layout.buildDirectory.dir('skins')
+		archiveFileName = "$id-${skinsVersion}.jar"
+		preserveFileTimestamps = false
+		reproducibleFileOrder = true
+		def values = [id: id, version: skinsVersion, minecraft: wanted.range]
+		inputs.properties(values)
+		filteringCharset = 'UTF-8'
+		from('mod/src/skins/resources') { expand values }
+		from('mod/src/main/resources') { include 'assets/portcraft/icon.png' }
+		from(skinsFile(project, wanted)) {
+			into 'META-INF/jars'
+			rename { 'skinrestorer.jar' }
+		}
+	}
+}

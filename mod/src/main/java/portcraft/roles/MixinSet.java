@@ -21,7 +21,8 @@ public final class MixinSet implements IMixinConfigPlugin {
 			"e4mc", List.of("E4mcMixin"),
 			"essential", List.of("EssentialMixin"),
 			"fzzy_config", List.of("FzzyConfigMixin"),
-			"sable", List.of("SableHostMixin", "SableGuestMixin"));
+			"sable", List.of("SableHostMixin", "SableGuestMixin"),
+			"skinrestorer", List.of("SkinRestorerMojangMixin", "SkinRestorerPlayerMixin"));
 	private static final List<String> OPTIONAL_ROLES = List.of("ArmorStandMixin", "ItemFirstUseMixin", "MissingChannelMixin", "ModdedMenuMixin", "NautilusMixin", "SpearMixin", "WhitelistMixin");
 
 	private String mixins;

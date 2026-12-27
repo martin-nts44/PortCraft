@@ -10,6 +10,7 @@
 		"IntegratedPlayerListMixin",
 		"ItemStackMixin",
 		"MinecraftServerMixin",
+		"PlayerAccessor",
 		"PlayerListMixin",
 		"PlayerMixin",
 		"RightsMixin",

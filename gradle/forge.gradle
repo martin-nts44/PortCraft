@@ -98,6 +98,14 @@ project(":forge-${forge_minecraft}") { p ->
 
 	// ---- Le mod ----
 
+	def skins = rootProject.skinsFor(p, 'forge')
+	def withSkins = { Jar jar ->
+		jar.from(skins) {
+			into 'META-INF/jarjar'
+			rename { "skinrestorer-forge-${rootProject.skinsVersion}.jar" }
+		}
+	}
+
 	p.dependencies {
 		compileOnly p.files(value(data.PATCHED)) { builtBy steps.last() }
 		// Les mêmes que chez les joueurs. Sans adresse : le jeu que l'installateur prépare lui-même.
@@ -126,6 +134,7 @@ project(":forge-${forge_minecraft}") { p ->
 		def values = [
 			version: rootProject.version, java: family.java, minecraft: "[$mc]".toString(), forge: rootProject.property('forge_range'),
 			mixinextras: rootProject.property('mixinextras_version'), mixin: '0.8.7',
+			skins: rootProject.skinsVersion,
 		]
 		inputs.properties(values)
 		filteringCharset = 'UTF-8'
@@ -144,6 +153,7 @@ project(":forge-${forge_minecraft}") { p ->
 		archiveFileName = "portcraft-forge-$mc-${rootProject.version}.jar"
 		manifest.attributes('Automatic-Module-Name': 'portcraft', 'MixinConfigs': 'portcraft.mixins.json,portcraft-roles.mixins.json')
 		from(p.configurations.bundled) { into 'META-INF/jarjar' }
+		withSkins(it)
 		from(p.zipTree(p.configurations.bundled.singleFile)) {
 			include 'LICENSE_MixinExtras'
 			into 'META-INF/licenses'
