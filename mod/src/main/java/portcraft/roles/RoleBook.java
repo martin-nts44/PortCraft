@@ -19,6 +19,7 @@ final class RoleBook {
 	private final List<Role> custom = new ArrayList<>();
 	private String newcomerId = Role.PLAYER.id();
 	private boolean ask = true;
+	private boolean update = true;
 
 	RoleBook(Path path) {
 		file = new JsonFile(path);
@@ -26,6 +27,7 @@ final class RoleBook {
 			custom.clear();
 			newcomerId = Role.PLAYER.id();
 			ask = true;
+			update = true;
 		}
 	}
 
@@ -58,6 +60,16 @@ final class RoleBook {
 	synchronized void askBeforeEntry(boolean value) {
 		if (ask == value) return;
 		ask = value;
+		write();
+	}
+
+	synchronized boolean updateAlone() {
+		return update;
+	}
+
+	synchronized void updateAlone(boolean value) {
+		if (update == value) return;
+		update = value;
 		write();
 	}
 
@@ -110,6 +122,8 @@ final class RoleBook {
 		if (json.get("format").getAsInt() != FORMAT) throw new IllegalArgumentException("format inconnu");
 		ask = json.get("askBeforeEntry").getAsBoolean();
 		newcomerId = json.get("newcomerRole").getAsString();
+		// Absent des fichiers écrits avant la 1.5.0.
+		update = !json.has("updateAlone") || json.get("updateAlone").getAsBoolean();
 		for (JsonElement element : json.getAsJsonArray("roles")) {
 			JsonObject entry = element.getAsJsonObject();
 			EnumSet<Permission> permissions = EnumSet.noneOf(Permission.class);
@@ -126,6 +140,7 @@ final class RoleBook {
 		json.addProperty("format", FORMAT);
 		json.addProperty("askBeforeEntry", ask);
 		json.addProperty("newcomerRole", newcomerId);
+		json.addProperty("updateAlone", update);
 		JsonArray roles = new JsonArray();
 		for (Role role : custom) {
 			JsonObject entry = new JsonObject();

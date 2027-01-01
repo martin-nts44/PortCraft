@@ -54,6 +54,15 @@ public final class Settings {
 		book().askBeforeEntry(ask);
 	}
 
+	/** Vrai si Portcraft s'installe lui-même dans sa nouvelle version, quand le jeu se ferme. */
+	public static boolean updateAlone() {
+		return book().updateAlone();
+	}
+
+	public static void updateAlone(boolean alone) {
+		book().updateAlone(alone);
+	}
+
 	/** Le rôle donné à qui entre pour la première fois. */
 	public static Role newcomerRole() {
 		return book().newcomerRole();

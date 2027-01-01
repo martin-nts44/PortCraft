@@ -99,6 +99,11 @@ public final class JoinScreen extends ColumnScreen {
 		return joined;
 	}
 
+	/** L'aller-retour jusqu'à l'hôte dont on a rejoint le monde, ou -1 si on ne joue pas chez lui ou si rien n'est encore mesuré. */
+	static int tripMillis(Minecraft minecraft) {
+		return lastGate == null || joined == null || minecraft.getCurrentServer() != joined ? -1 : lastGate.tripMillis();
+	}
+
 	public static Component transferRefused() {
 		return Text.TRANSFER_REFUSED.get();
 	}

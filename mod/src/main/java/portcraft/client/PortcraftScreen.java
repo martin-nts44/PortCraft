@@ -32,6 +32,7 @@ public final class PortcraftScreen extends ColumnScreen {
 		button(ServerText.MY_SERVERS.get(), () -> Screens.open(minecraft, new ServersScreen(this)))
 				.setTooltip(Tooltip.create(ServerText.MY_SERVERS_HELP.get()));
 		button(Text.ROLES.get(), () -> Screens.open(minecraft, new RolesScreen(this)));
+		Updates.button(this);
 		FriendMods.Status unfinished = FriendMods.unfinished();
 		if (unfinished != null) button(ModText.UNFINISHED.get().withStyle(ChatFormatting.YELLOW), () -> go(new ModResultScreen(this, unfinished)));
 		else if (FriendMods.changed() != null) row(ModResultScreen.undoButton(this));

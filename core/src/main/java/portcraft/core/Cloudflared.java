@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -40,6 +41,8 @@ final class Cloudflared {
 	private static final String DOWNLOADS = "https://github.com/cloudflare/cloudflared/releases/download/" + VERSION + "/";
 	private static final Pattern URL = Pattern.compile("https://([a-z0-9-]+)\\.trycloudflare\\.com");
 	private static final String CONNECTED = "Registered tunnel connection";
+	/** Le serveur de Cloudflare par où passe le tunnel. */
+	private static final Pattern EDGE = Pattern.compile(CONNECTED + ".* ip=([0-9a-fA-F.:]+)");
 	private static final String REFUSED = "status 429";
 	private static final int DOWNLOAD_TIMEOUT = 30_000;
 
@@ -207,10 +210,14 @@ final class Cloudflared {
 	/** Lit la sortie en continu, sinon le programme finirait par se bloquer. Rien n'est recopié dans le journal du jeu. */
 	private static void watch(Process process, CompletableFuture<String> tunnel) {
 		String name = null;
+		InetAddress edge = null;
 		String lastLine = "arrêt immédiat";
 		try (BufferedReader out = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
 			String line;
 			while ((line = out.readLine()) != null) {
+				// Il peut en changer en cours de partage.
+				Matcher through = EDGE.matcher(line);
+				if (through.find()) EdgePing.CLOUDFLARE.through(edge = InetAddress.getByName(through.group(1)));
 				if (tunnel.isDone()) continue;
 				Matcher url = URL.matcher(line);
 				if (name == null && url.find() && !url.group(1).equals("api")) name = url.group(1);
@@ -220,6 +227,7 @@ final class Cloudflared {
 		} catch (IOException ignored) {
 			// Le programme s'est arrêté.
 		}
+		if (edge != null) EdgePing.CLOUDFLARE.leave(edge);
 		tunnel.completeExceptionally(new PortcraftException(lastLine.contains(REFUSED)
 				? PortcraftException.Reason.TUNNEL_BUSY : PortcraftException.Reason.TUNNEL_FAILED, lastLine));
 	}

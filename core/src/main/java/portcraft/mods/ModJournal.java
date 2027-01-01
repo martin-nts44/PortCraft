@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import portcraft.agent.ModSwap;
 import portcraft.mods.ModChange.Action;
@@ -95,8 +96,8 @@ public final class ModJournal {
 	/** Le numéro et l'heure de départ du programme chargé de ce plan. */
 	private static final String RUNNING = ".programme";
 	private static final String DISABLED = ".disabled";
-	/** Tenu jusqu'à la fin du jeu, qui le rend même s'il plante. */
-	private static volatile FileChannel playing;
+	/** Un verrou par dossier de travail, tenu jusqu'à la fin du jeu, qui le rend même s'il plante. */
+	private static final Map<Path, FileChannel> PLAYING = new ConcurrentHashMap<>();
 
 	private final Path work;
 	private final List<Entry> entries;
@@ -121,9 +122,10 @@ public final class ModJournal {
 		Thread.ofPlatform().daemon().name("portcraft-verrou").start(() -> {
 			try {
 				// Ce programme regarde un court instant, chaque seconde, si un jeu est ouvert. S'il travaille, il peut garder le verrou longtemps.
-				for (int i = 0; playing == null; i++) {
-					playing = ModSwap.lock(work, true);
-					if (playing == null) Thread.sleep(i < 100 ? 50 : 1000);
+				for (int i = 0; !PLAYING.containsKey(work); i++) {
+					FileChannel lock = ModSwap.lock(work, true);
+					if (lock != null) PLAYING.put(work, lock);
+					else Thread.sleep(i < 100 ? 50 : 1000);
 				}
 			} catch (InterruptedException e) {
 				// Le jeu se ferme déjà.
@@ -320,6 +322,22 @@ public final class ModJournal {
 			Files.createFile(ModSwap.sibling(newest().plan, SEEN));
 		} catch (IOException e) {
 			// Il le verra une fois de plus.
+		}
+	}
+
+	/**
+	 * Efface pour de bon les fichiers que le dernier changement a éteints, s'ils sont toujours tels qu'il les a laissés. Il n'y a ensuite plus de retour
+	 * en arrière possible.
+	 */
+	public void dropReplaced() {
+		if (state() != State.DONE) return;
+		for (Move move : newest().moves) {
+			if (!ModPlan.isDisabled(move.to().getFileName().toString())) continue;
+			try {
+				if (is(move.to(), move.size(), move.sha512())) Files.delete(move.to());
+			} catch (IOException e) {
+				// Éteint, il ne gêne rien.
+			}
 		}
 	}
 

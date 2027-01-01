@@ -144,6 +144,33 @@ public final class ModPlan {
 		return new ModPlan(folder, clean(friend), loader, moves, List.of(), List.of(), null);
 	}
 
+	/**
+	 * Remplace Portcraft par sa version suivante. Partout ailleurs, il refuse de se changer lui-même.
+	 *
+	 * @param mine son jar actuel
+	 * @param ready le nouveau, déjà téléchargé et contrôlé
+	 * @param version celle que le nouveau doit annoncer
+	 */
+	public static ModPlan update(Path mine, Path ready, String version, Path mods, String loader, Map<String, String> provided) throws ServerException {
+		Path folder = mods.toAbsolutePath().normalize();
+		Path old = mine.toAbsolutePath().normalize();
+		Path next = ready.toAbsolutePath().normalize();
+		// Certains lanceurs rangent les mods ailleurs, et remettraient l'ancien.
+		if (!folder.equals(old.getParent())) throw refused(old.getFileName() + " n'est pas dans le dossier des mods");
+		if (!read(old, loader).mods().containsKey(PORTCRAFT)) throw refused(old.getFileName() + " n'est pas Portcraft");
+		if (!version.equals(read(next, loader).mods().get(PORTCRAFT))) throw refused(next.getFileName() + " n'est pas Portcraft " + version + " pour " + loader);
+		checkWritable(folder);
+		Set<String> taken = new HashSet<>();
+		for (Path file : files(folder)) taken.add(lower(file));
+		ModChange change = new ModChange(Action.REPLACE, PORTCRAFT, "Portcraft", old, next);
+		List<Move> moves = List.of(move(change, old, folder.resolve(free(old.getFileName() + DISABLED, taken))),
+				move(change, next, folder.resolve(free(next.getFileName().toString(), taken))));
+		List<Problem> problems = clashes(folder, moves, loader, provided);
+		if (!problems.isEmpty()) throw new ServerException(Reason.MODS_CLASH, problems.toString());
+		checkRoom(folder, moves, SPARE_ROOM);
+		return new ModPlan(folder, "", loader, moves, List.of(), List.of(), null);
+	}
+
 	/** Ce qui empêcherait le jeu de démarrer après ces changements, sans compter ce qui n'allait déjà pas avant. Vide si tout va bien. */
 	public static List<Problem> problems(List<ModChange> changes, Path mods, String loader, Map<String, String> provided) throws ServerException {
 		Path folder = mods.toAbsolutePath().normalize();
@@ -193,6 +220,11 @@ public final class ModPlan {
 	 */
 	public void runAfterGame(Path java, Path work, boolean french) throws ServerException {
 		start(java, work, french ? "fr" : "en", ProcessHandle.current(), List.of());
+	}
+
+	/** Pareil, mais sans rien montrer : pour un changement que le joueur n'a pas à attendre. */
+	public void runQuietlyAfterGame(Path java, Path work) throws ServerException {
+		start(java, work, "-", ProcessHandle.current(), List.of());
 	}
 
 	/** Après {@link #runAfterGame}, si le jeu reste finalement ouvert : le programme séparé ne fera rien, même quand il se fermera. Écrit un fichier. */

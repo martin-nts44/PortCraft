@@ -14,5 +14,6 @@ public final class Startup implements ClientModInitializer {
 		Setup.cleanUp(LocalServers.folder(), LocalServers.book());
 		Worlds.cleanUp(Platform.gameDirectory().resolve("saves"));
 		FriendMods.start();
+		Updates.start();
 	}
 }

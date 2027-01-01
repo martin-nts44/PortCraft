@@ -17,6 +17,7 @@
 		"PlayerTabOverlayMixin",
 		"ScreenAccessor",
 		"SelectWorldScreenMixin",
+		"TabListMixin",
 		"TitleScreenMixin",
 		"TransferMixin",
 		"WorldOpenFlowsMixin"

@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import portcraft.Platform;
 import portcraft.server.Effort;
+import portcraft.server.Throttle;
 
 /** Ce que Portcraft doit savoir des autres mods. Leurs réglages ne changent que le temps d'une partie, et jamais dans leurs fichiers. */
 public final class OtherMods {
@@ -22,6 +23,8 @@ public final class OtherMods {
 	private static final long LATE = 100;
 	private static int rate = LANDSCAPES;
 	private static volatile boolean crowded;
+	/** {@code null} tant qu'aucun ami n'est là. */
+	private static Throttle throttle;
 
 	private OtherMods() {
 	}
@@ -48,20 +51,24 @@ public final class OtherMods {
 
 	/**
 	 * Hôte d'un monde solo, une fois par seconde. Distant Horizons envoie ses paysages à chaque ami sans compter les autres, et prend la moitié du
-	 * processeur : il laisse maintenant passer le jeu, qui emprunte la même liaison.
+	 * processeur : il laisse maintenant passer le jeu, qui emprunte la même liaison, et ne prend que ce que ce PC peut lui donner.
 	 *
 	 * @param friends 0 rend la main aux réglages du joueur
 	 * @param waiting voir {@link portcraft.core.HostSession#waitingMillis}
+	 * @param tick ce que dure un tick du monde, en nanosecondes
 	 */
-	static void share(int friends, long waiting) {
+	static void share(int friends, long waiting, long tick) {
 		crowded = friends > 0 && waiting > LATE;
+		if (friends == 0) throttle = null;
+		else if (throttle == null) throttle = new Throttle(Effort.STEADY, Runtime.getRuntime().availableProcessors());
 		if (!Platform.isModLoaded("distanthorizons")) return;
 		rate = friends == 0 ? LANDSCAPES : crowded ? Math.max(LEAST, rate * 7 / 10) : Math.min(LANDSCAPES, rate + 25);
 		try {
 			atMost("Server", "playerBandwidthLimit", rate == LANDSCAPES ? null : rate);
 			// Pendant qu'il prépare la carte, c'est le joueur qui a choisi la part du processeur.
 			if (!MapWork.horizons()) {
-				atMost("Common$MultiThreading", "numberOfThreads", friends == 0 ? null : Effort.STEADY.threads(Runtime.getRuntime().availableProcessors()));
+				if (throttle != null) throttle.follow(Throttle.load(), tick, crowded);
+				atMost("Common$MultiThreading", "numberOfThreads", throttle == null ? null : throttle.threads());
 			}
 		} catch (ReflectiveOperationException | LinkageError e) {
 			Sharing.LOGGER.debug("Distant Horizons : réglages du partage introuvables", e);

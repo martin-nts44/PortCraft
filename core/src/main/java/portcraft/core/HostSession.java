@@ -240,6 +240,11 @@ public final class HostSession {
 		return gate == null ? 0 : gate.waitingMillis();
 	}
 
+	/** L'aller-retour jusqu'à cet ami : voir {@link HostGate#tripMillis}. */
+	public synchronized int tripMillis(Guest guest) {
+		return gate == null ? -1 : gate.tripMillis(guest);
+	}
+
 	/** Les amis reliés en ce moment. */
 	public synchronized List<Guest> friends() {
 		return gate == null ? List.of() : gate.friends();

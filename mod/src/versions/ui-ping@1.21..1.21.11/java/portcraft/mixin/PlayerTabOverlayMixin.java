@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import portcraft.client.PingLabel;
+import portcraft.client.Pings;
 
 /** Touche Tab : le ping de chaque joueur en millisecondes. Un autre mod qui change cette liste ne doit pas empêcher le jeu de démarrer. */
 @Mixin(PlayerTabOverlay.class)
@@ -24,7 +25,7 @@ abstract class PlayerTabOverlayMixin {
 	@Inject(method = "renderPingIcon", at = @At("HEAD"), cancellable = true, require = 0)
 	private void portcraft$pingInNumbers(GuiGraphics graphics, int width, int x, int y, PlayerInfo player, CallbackInfo info) {
 		Font font = Minecraft.getInstance().font;
-		int latency = player.getLatency();
+		int latency = Pings.shown(player);
 		String text = PingLabel.text(latency);
 		graphics.drawString(font, text, x + width - 1 - font.width(text), y, PingLabel.color(latency));
 		info.cancel();

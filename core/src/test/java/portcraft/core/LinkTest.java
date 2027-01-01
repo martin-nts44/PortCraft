@@ -498,6 +498,7 @@ class LinkTest {
 				WebSocket guest = knock(door.getLocalPort());
 				WebSocket host = accepted.get();
 				assertEquals(0, host.waitingNanos(), "rien n'est encore mesuré");
+				assertEquals(-1, host.tripMillis(), "rien n'est encore mesuré");
 				Thread.ofPlatform().daemon().start(() -> {
 					try {
 						while (host.receive() != null) { }
@@ -514,11 +515,13 @@ class LinkTest {
 					Thread.sleep(30);
 				}
 				assertTrue(host.waitingNanos() < 100_000_000L, "la liaison est libre : " + host.waitingNanos());
+				assertTrue(host.tripMillis() >= 1 && host.tripMillis() < 100, "" + host.tripMillis());
 				host.send(new byte[] {1}, 0, 1);
 				host.measure();
 				host.measure();
 				Thread.sleep(250);
 				assertTrue(host.waitingNanos() > 150_000_000L, "le retard se voit avant même la réponse : " + host.waitingNanos());
+				assertTrue(host.tripMillis() > 150, "et dans les ms aussi : " + host.tripMillis());
 				Thread.sleep(300);
 				host.measure();
 				Thread.sleep(50);

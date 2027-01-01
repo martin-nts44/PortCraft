@@ -74,12 +74,13 @@ public final class ModCopy {
 
 	/** Le mod sait mieux que personne où il sert, quand il le dit. */
 	private static boolean decidedByFile(Mod mod) {
-		if (mod.info.library()) mod.set(true, true);
-		else if (mod.info.side() == JarInfo.Side.SERVER) mod.set(true, true);
-		else if (mod.info.side() == JarInfo.Side.CLIENT) {
+		if (mod.info.side() == JarInfo.Side.CLIENT) {
 			mod.set(false, true);
 			mod.refused = true;
-		} else {
+		} else if (mod.info.side() == JarInfo.Side.SERVER) mod.set(true, true);
+		// Un vrai mod peut aussi se dire bibliothèque, pour démarrer plus tôt que les autres : sa fiche compte alors davantage.
+		else if (mod.info.library() && mod.info.side() == JarInfo.Side.ANY) mod.set(true, true);
+		else {
 			mod.set(mod.info.side() != JarInfo.Side.MAYBE_CLIENT, false);
 			return false;
 		}

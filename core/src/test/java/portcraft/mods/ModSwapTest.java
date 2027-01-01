@@ -122,6 +122,36 @@ class ModSwapTest {
 		assertTrue(journal.isOpen());
 	}
 
+	/** Une mise à jour : le seul cas où Portcraft touche à son propre jar, et il doit être sûr du nouveau. */
+	@Test
+	void replacesPortcraftItself() throws Exception {
+		Path mine = ModFiles.put(mods, "portcraft-1.4.0.jar", ModFiles.fabric("portcraft", "1.4.0"));
+		Path next = ModFiles.put(waiting, "portcraft-1.5.0.jar", ModFiles.fabric("portcraft", "1.5.0"));
+		Path other = ModFiles.put(waiting, "faux.jar", ModFiles.fabric("autre", "1.5.0"));
+		Path elsewhere = ModFiles.put(directory.resolve("lanceur"), "portcraft-1.4.0.jar", ModFiles.fabric("portcraft", "1.4.0"));
+		Map<String, String> before = ModFiles.state(mods, waiting);
+		for (Path[] wrong : new Path[][] { { mine, other }, { mods.resolve("kept.jar"), next }, { elsewhere, next } }) {
+			assertThrows(ServerException.class, () -> ModPlan.update(wrong[0], wrong[1], "1.5.0", mods, "fabric", Map.of()));
+		}
+		assertThrows(ServerException.class, () -> ModPlan.update(mine, next, "1.6.0", mods, "fabric", Map.of()), "pas la version annoncée");
+		assertEquals(before, ModFiles.state(mods, waiting));
+
+		ModPlan plan = ModPlan.update(mine, next, "1.5.0", mods, "fabric", Map.of());
+		Process game = game(mine, true);
+		Process swap = swap(plan, game.toHandle(), 3000);
+		assertFalse(swap.waitFor(400, TimeUnit.MILLISECONDS), "il attend la fin du jeu");
+		tell(game, "f");
+		ends(swap);
+		assertTrue(Files.exists(mods.resolve("portcraft-1.5.0.jar")));
+		assertFalse(Files.exists(mine));
+		ModJournal journal = ModJournal.last(work);
+		assertEquals(State.DONE, journal.state());
+		assertTrue(Files.exists(mods.resolve("portcraft-1.4.0.jar.disabled")), "l'ancienne reste là tant que la nouvelle n'a pas démarré");
+		journal.dropReplaced();
+		assertEquals(List.of("mods/here.jar.disabled", "mods/kept.jar", "mods/off.jar", "mods/old.jar", "mods/portcraft-1.5.0.jar"),
+				List.copyOf(ModFiles.state(mods).keySet()));
+	}
+
 	@Test
 	void waitsForEveryGameThatUsesTheseMods() throws Exception {
 		Process game = game(mods.resolve("kept.jar"), true);

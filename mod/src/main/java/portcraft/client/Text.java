@@ -36,6 +36,12 @@ enum Text {
 	NEWCOMERS_HELP("What someone can do the first time they come. You can change it later for each player.",
 			"Ce que peut faire quelqu'un qui vient pour la première fois. Tu peux ensuite le changer pour chaque joueur."),
 
+	UPDATES("Automatic updates: {0}", "Mises à jour automatiques : {0}"),
+	UPDATES_HELP("Yes: when a new Portcraft is out, it is downloaded from GitHub and installed when you quit the game. No: you update it yourself.",
+			"Oui : quand un nouveau Portcraft sort, il est téléchargé depuis GitHub et s'installe quand tu quittes le jeu. Non : tu le mets à jour toi-même."),
+	UPDATE_READY("{0} will install when you quit", "La {0} s'installera en quittant"),
+	UPDATE_DONE("Updated to {0}", "Mis à jour : version {0}"),
+
 	PLAYERS_AND_ROLES("Players and roles", "Joueurs et rôles"),
 	PLAYERS_WAITING("Players and roles ({0} waiting)", "Joueurs et rôles ({0} en attente)"),
 	NO_PLAYER("No friend has come to this world yet.", "Aucun ami n'est encore venu dans ce monde."),

@@ -24,6 +24,8 @@ public final class GuestGate implements Closeable {
 	private final ServerSocket server;
 	private final AtomicReference<Link> ready;
 	private final AtomicInteger active = new AtomicInteger();
+	/** La liaison de la partie en cours, ou {@code null}. */
+	private volatile Link playing;
 
 	private GuestGate(Invite invite, Identity identity, String name, Situation situation, Link first) throws IOException {
 		this.invite = invite;
@@ -90,15 +92,24 @@ public final class GuestGate implements Closeable {
 		}
 	}
 
+	/** L'aller-retour jusqu'à l'hôte, ou -1 si on ne le connaît pas encore. */
+	public int tripMillis() {
+		Link link = playing;
+		return link == null ? -1 : link.sending().socket().tripMillis();
+	}
+
 	private void serve(Socket game) {
+		Link link = null;
 		try (game) {
-			Link link = ready.getAndSet(null);
+			link = ready.getAndSet(null);
 			// Le jeu se reconnecte de lui-même : l'ami a déjà examiné la fiche en entrant.
 			if (link == null) link = enter(invite, identity, name, situation, () -> { }, card -> CompletableFuture.completedFuture(true));
+			playing = link;
 			Relay.run(game, link);
 		} catch (IOException ignored) {
 			// Minecraft affiche lui-même la perte de connexion.
 		} finally {
+			if (playing == link) playing = null;
 			active.decrementAndGet();
 		}
 	}

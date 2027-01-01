@@ -12,6 +12,7 @@ import com.google.common.cache.Cache;
 import net.minecraft.server.level.ServerLevel;
 import portcraft.Platform;
 import portcraft.server.Effort;
+import portcraft.server.Throttle;
 
 /**
  * Avec Distant Horizons, à partir de sa version 3.0. Sa commande « /dh pregen » n'existe que sur un serveur, mais ce qu'elle lance marche aussi
@@ -32,6 +33,7 @@ final class HorizonsMap implements MapTool {
 	private final int radius;
 	private final Set<Setting> changed = new LinkedHashSet<>();
 	private volatile Effort effort = Effort.GENTLE;
+	private Throttle throttle;
 	/** Vrai s'il doit s'arrêter quand le serveur a du retard. {@code null} tant que rien n'est réglé. */
 	private Boolean careful;
 	private int ticks;
@@ -53,8 +55,25 @@ final class HorizonsMap implements MapTool {
 	@Override
 	public void effort(Effort effort) throws ReflectiveOperationException {
 		this.effort = effort;
-		set(THREADS, "numberOfThreads", effort.threads(Runtime.getRuntime().availableProcessors()));
-		set(THREADS, "threadRunTimeRatio", effort.busy());
+		throttle = new Throttle(effort, Runtime.getRuntime().availableProcessors());
+		share();
+	}
+
+	private void share() throws ReflectiveOperationException {
+		set(THREADS, "numberOfThreads", throttle.threads());
+		set(THREADS, "threadRunTimeRatio", throttle.busy());
+	}
+
+	/**
+	 * Dans le mode choisi, ses fils attendent surtout que Minecraft crée les chunks : leur nombre dit combien il en demande à la fois. Trop peu, et un gros
+	 * processeur reste à moitié libre.
+	 */
+	private void adapt(boolean paused) throws ReflectiveOperationException {
+		// En pause, la durée des ticks ne change plus : un retard d'avant la pause durerait toujours.
+		long tick = paused ? 0 : level.getServer().getAverageTickTimeNanos();
+		if (!throttle.follow(Throttle.load(), tick, OtherMods.crowded())) return;
+		share();
+		Sharing.LOGGER.debug("Carte : {} fils pour Distant Horizons", throttle.threads());
 	}
 
 	@Override
@@ -71,7 +90,8 @@ final class HorizonsMap implements MapTool {
 		if (run == null && !launch()) return Stage.WAITING;
 		if (!run.isDone()) {
 			// Un morceau raté occupe sa place pendant deux minutes, puis la rend, mais seulement si quelqu'un vient y regarder.
-			if (++ticks % 100 == 0 && field(run, "pendingGenerations") instanceof Cache<?, ?> places) places.cleanUp();
+			if (++ticks % 20 == 0) adapt(paused);
+			if (ticks % 100 == 0 && field(run, "pendingGenerations") instanceof Cache<?, ?> places) places.cleanUp();
 			return Stage.WORKING;
 		}
 		boolean done = !run.isCompletedExceptionally();

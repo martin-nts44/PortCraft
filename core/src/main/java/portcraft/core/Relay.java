@@ -35,6 +35,8 @@ final class Relay {
 			// Rien d'utile n'arrive par ici : seulement la fermeture et les réponses aux signes de vie.
 			start("portcraft-ecoute", () -> { while (sending.receive() != null) { } }, ending, peerLeft);
 
+			// Dès l'entrée : les ms de cet ami sont ainsi connues avant même qu'il apparaisse dans le monde.
+			sending.measure();
 			for (long second = 1; !ending.await(1, TimeUnit.SECONDS); second++) {
 				long silence = Math.max(receiving.nanosSinceLastReceived(), sending.nanosSinceLastReceived());
 				if (silence > TimeUnit.SECONDS.toNanos(SILENCE_SECONDS)) return;

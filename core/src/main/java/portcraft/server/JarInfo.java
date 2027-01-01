@@ -41,6 +41,8 @@ record JarInfo(String id, String name, Set<String> names, Set<String> depends, S
 
 	static final JarInfo NOTHING = new JarInfo("", "", Set.of(), Set.of(), Side.ANY, false);
 	static final int MAX_NAME = 80;
+	/** NeoForge démarre ceci avant tout le reste, même sur un serveur, qui n'a pourtant pas de quoi dessiner. */
+	private static final String GRAPHICS = "META-INF/services/net.neoforged.neoforgespi.earlywindow.GraphicsBootstrapper";
 	/** Le jeu et le chargeur sont toujours là : ce ne sont pas des mods à trouver. */
 	private static final Set<String> PLATFORM = Set.of("minecraft", "neoforge", "forge", "java", "fabricloader", "quilt_loader");
 
@@ -88,9 +90,10 @@ record JarInfo(String id, String name, Set<String> names, Set<String> depends, S
 			boolean library = !type.isEmpty() && !type.equalsIgnoreCase("MOD");
 			String toml = jar.text("META-INF/neoforge.mods.toml");
 			if (toml == null) toml = jar.text("META-INF/mods.toml");
-			if (toml != null) return forge(toml, library);
+			if (toml != null) return forge(toml, library, jar.has(GRAPHICS));
 			// Un fichier qui ne fait qu'en contenir d'autres sert à leur livraison.
-			return library || jar.has("META-INF/jarjar/metadata.json") ? new JarInfo("", "", Set.of(), Set.of(), Side.ANY, true) : NOTHING;
+			if (!library && !jar.has("META-INF/jarjar/metadata.json")) return NOTHING;
+			return new JarInfo("", "", Set.of(), Set.of(), jar.has(GRAPHICS) ? Side.MAYBE_CLIENT : Side.ANY, true);
 		} catch (ServerException e) {
 			return NOTHING;
 		}
@@ -131,7 +134,8 @@ record JarInfo(String id, String name, Set<String> names, Set<String> depends, S
 		}
 	}
 
-	private static JarInfo forge(String text, boolean library) {
+	/** @param graphics vrai s'il prépare l'affichage avant même que le jeu démarre */
+	private static JarInfo forge(String text, boolean library, boolean graphics) {
 		String name = "";
 		List<String> ids = new ArrayList<>();
 		Set<String> depends = new LinkedHashSet<>();
@@ -155,7 +159,9 @@ record JarInfo(String id, String name, Set<String> names, Set<String> depends, S
 			}
 		}
 		// Un mod qui n'a besoin du jeu que chez le joueur n'est sans doute fait que pour lui.
-		Side side = client ? Side.CLIENT : platform > 0 && platform == platformForClient ? Side.MAYBE_CLIENT : Side.ANY;
+		boolean forPlayer = platform > 0 && platform == platformForClient;
+		// Les deux à la fois : Sodium, par exemple, arrête le serveur dès son démarrage.
+		Side side = client || forPlayer && graphics ? Side.CLIENT : forPlayer || graphics ? Side.MAYBE_CLIENT : Side.ANY;
 		return info(ids.isEmpty() ? "" : ids.getFirst(), name, ids, depends, side, library);
 	}
 

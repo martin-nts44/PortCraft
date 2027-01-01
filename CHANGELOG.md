@@ -2,6 +2,32 @@
 
 The files to install are in the [Releases](https://github.com/martin-nts44/PortCraft/releases).
 
+## 1.5.0 (2027-01-01)
+
+**Ping in the player list (Tab key)**
+
+- The host finally sees their real ping, between their PC and Cloudflare, instead of 0.
+- Your friends' ping shows as soon as they arrive, and changes every second. Before, it could take up to 20 seconds.
+- The list also opens when you are alone in your world.
+
+**Automatic updates**
+
+- When a new version comes out here, Portcraft downloads it while you play, checks it, and installs it when you quit the game.
+- You can turn this off in the Portcraft menu. 1.4.0 and older can't do this: install 1.5.0 by hand one last time.
+
+**Distant Horizons uses your processor better**
+
+- When you prepare the map in singleplayer, **in the background** and **medium** now adapt to your PC: on a processor with 16 threads, up to 8 and 12 instead of 2 and 4. They slow down as soon as the game struggles.
+- The same goes for the limit that applies while a friend is there.
+
+**Fixed**
+
+- A NeoForge or Arclight server created with your mods crashed on startup if you had Sodium. It is no longer copied. On a server you already created, remove Sodium from its `mods` folder.
+
+Tried in game on NeoForge 1.21.1, with an Arclight server. On Fabric, on Forge and on other versions of Minecraft, this version has only been compiled and checked outside the game. The automatic update was also tried outside the game, with real files.
+
+It can play with 1.3.0 and newer. Your friends need 1.5.0 to see their own ping when they play alone, and for automatic updates.
+
 ## 1.4.0 (2027-01-01)
 
 **Prepare the map, in singleplayer too**

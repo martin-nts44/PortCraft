@@ -19,11 +19,11 @@ You and each of your friends need to:
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your version of Minecraft or, on 1.21.1, NeoForge or Forge (52.1 or newer) if your modpack
    uses it.
-2. Download `portcraft-1.4.0.jar` from the [Releases](https://github.com/martin-nts44/PortCraft/releases) and put it in the `mods` folder, replacing
+2. Download `portcraft-1.5.0.jar` from the [Releases](https://github.com/martin-nts44/PortCraft/releases) and put it in the `mods` folder, replacing
    the old version if there is one.
 
 The same file works for Fabric, from 1.21 to 26.4.1, and for NeoForge on 1.21.1. Forge 1.21.1 has its own file,
-`portcraft-forge-1.21.1-1.4.0.jar`: it only works with Forge, and the other one doesn't work with Forge. Fabric API is not required. Everyone needs
+`portcraft-forge-1.21.1-1.5.0.jar`: it only works with Forge, and the other one doesn't work with Forge. Fabric API is not required. Everyone needs
 **Portcraft 1.3.0 or newer**: older versions can't connect to this one.
 
 The simplest is for everyone to have the same Minecraft version, the same loader and the same mods. Otherwise, Portcraft looks at what differs and
@@ -43,6 +43,13 @@ A friend who doesn't have the mod yet can open the link in a browser: the page e
 
 Opening takes from a few seconds to two or three minutes. You can play in the meantime, and a message tells you when it's ready.
 The first time, the mod downloads Cloudflare's connection tool (56 MB at most).
+
+**Updates.** When a new version of Portcraft comes out in the [Releases](https://github.com/martin-nts44/PortCraft/releases), it is downloaded while you
+play and installed when you quit the game. The file is checked before it is put in place. To take care of it yourself, set **Automatic updates** to "No" in
+the Portcraft menu.
+
+**Ping.** The **Tab** key shows the list of players with their ping, even when you are alone in your world. For you, the host, it is the round trip between
+your PC and Cloudflare. For a friend, it is the whole round trip between their game and yours. It shows as soon as they arrive and changes every second.
 
 ## If your mods don't match
 
@@ -160,9 +167,12 @@ You choose the size, from 1024 to 8192 blocks on each side, and how much of the 
 
 | Processor | What for |
 | --- | --- |
-| In the background | Playing in the meantime without feeling it. Slow |
+| In the background | Playing in the meantime without feeling it. The slowest |
 | Medium | Faster, the game may stutter a little |
 | Full speed | As fast as possible. When you create a world, the game waits on a screen that shows how far it is |
+
+In singleplayer, with Distant Horizons, the first two adapt to your PC: they start gently, use more of the processor as long as there is room, and slow down
+as soon as the game or the connection to your friends struggles.
 
 In singleplayer, the work goes on while the game is paused: you can leave the menu open and walk away. If you leave the world, it picks up again next
 time. A big size takes room on the disk: about 1.6 GB for 4096 blocks on each side.
@@ -209,8 +219,9 @@ Portcraft has no server of its own and sends nothing to its author. It only cont
 | Service | When | What it sees |
 | --- | --- | --- |
 | Cloudflare | Sharing and connecting | IP addresses and traffic volume, never the content, which is encrypted |
+| Cloudflare | Tab key in your world or on your server, to measure your ping, and while a friend is in your world | Your IP address, nothing else |
 | Google (`8.8.8.8`) | Sharing or connecting, only if Cloudflare's DNS doesn't answer | Your IP address and the relay's name |
-| GitHub | First share | Your IP address |
+| GitHub | First share, and each time the game starts to look for a new version, unless you turned it off | Your IP address and your version of Portcraft |
 | Mojang | Creating and starting a server, account checks, an offline player's skin | Players' IP addresses and accounts, the offline player's name |
 | MineSkin, Ely.by | Only if a player types `/skin set` with an image or that site | Your IP address, the name or the image |
 | PaperMC, Fabric, NeoForged | Creating a server | Your IP address and the requested version |

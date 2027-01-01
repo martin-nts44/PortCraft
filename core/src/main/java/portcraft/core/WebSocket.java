@@ -204,6 +204,13 @@ public final class WebSocket implements Closeable {
 		return Math.max(0, Math.max(lastTrip, since == 0 ? 0 : System.nanoTime() - since) - quickest);
 	}
 
+	/** L'aller-retour jusqu'à l'autre joueur, attente derrière les autres messages comprise. -1 tant que rien n'est mesuré. */
+	public int tripMillis() {
+		long known = lastTrip, since = measuredSince;
+		if (known == 0) return -1;
+		return (int) Math.max(1, Math.max(known, since == 0 ? 0 : System.nanoTime() - since) / 1_000_000);
+	}
+
 	public long nanosSinceLastReceived() {
 		return System.nanoTime() - lastReceived;
 	}

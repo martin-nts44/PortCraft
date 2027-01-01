@@ -132,6 +132,13 @@ public final class HostGate implements Closeable {
 		return most / 1_000_000;
 	}
 
+	/** L'aller-retour jusqu'à cet ami, tel que {@link #guestAt} ou {@link #friends} le donne. -1 si on ne le connaît pas encore. */
+	int tripMillis(Guest guest) {
+		// Le même objet, et non le même ami : une ancienne liaison peut finir de se fermer pendant qu'il revient.
+		for (Visit visit : visits) if (visit.guest == guest) return visit.link.sending().socket().tripMillis();
+		return -1;
+	}
+
 	/**
 	 * Coupe aussitôt cet ami, même si le portier vient à peine de l'accepter. Il peut revenir : c'est au portier de le refuser,
 	 * et il doit donc le savoir avant cet appel.

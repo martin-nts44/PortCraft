@@ -82,6 +82,7 @@ public final class Sharing {
 		session = HostSession.start(directory(), place.port(), place.server(), SharedConstants.getProtocolVersion(), gameVersion(),
 				place.world(), chosen::card, place.doorman(), new Offer(Platform.modJar(), Platform.loader()));
 		place.shared(session);
+		Pings.follow(session);
 		seen = session.phase();
 		seenSince = System.nanoTime();
 		LOGGER.info("Partage : démarrage");
@@ -128,7 +129,10 @@ public final class Sharing {
 		}
 		announceRequests(minecraft);
 		// Un serveur tourne dans son propre programme : son Distant Horizons n'est pas le nôtre.
-		if (!ofServer && ++ticks % 20 == 0) OtherMods.share(session.friends().size(), session.waitingMillis());
+		if (!ofServer && ++ticks % 20 == 0) {
+			IntegratedServer world = minecraft.getSingleplayerServer();
+			OtherMods.share(session.friends().size(), session.waitingMillis(), world == null ? 0 : world.getAverageTickTimeNanos());
+		}
 		Phase now = session.phase();
 		if (now == seen) return;
 		LOGGER.info("Partage : {} terminé en {} s, maintenant {}", seen, seconds(seenSince), now);
@@ -264,7 +268,8 @@ public final class Sharing {
 
 	private static void forget() {
 		if (place != null) place.unshared();
-		OtherMods.share(0, 0);
+		Pings.follow(null);
+		OtherMods.share(0, 0, 0);
 		session = null;
 		place = null;
 		loading = null;

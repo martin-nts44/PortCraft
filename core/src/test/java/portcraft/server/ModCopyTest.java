@@ -106,6 +106,20 @@ class ModCopyTest {
 		assertEquals(2, site.requests.size());
 	}
 
+	/** Comme Sodium : un mod d'affichage que NeoForge charge comme une bibliothèque, pour préparer l'écran avant tout le reste. */
+	@Test
+	void leavesOutWhatDrawsBeforeTheGameStarts() throws Exception {
+		String library = "Manifest-Version: 1.0\nFMLModType: LIBRARY\n";
+		String graphics = "META-INF/services/net.neoforged.neoforgespi.earlywindow.GraphicsBootstrapper";
+		String toml = "META-INF/neoforge.mods.toml";
+		Files.write(mods.resolve("rendu.jar"), ModrinthTest.jar("META-INF/MANIFEST.MF", library, toml, CLIENT_TOML.formatted("rendu"), graphics, "rendu.Debut"));
+		Files.write(mods.resolve("rendu-plus.jar"), ModrinthTest.jar(toml, "[[mods]]\nmodId = \"plus\"\n[[dependencies.plus]]\nmodId = \"rendu\"\ntype = \"required\"\n"));
+		Files.write(mods.resolve("boite.jar"), ModrinthTest.jar("META-INF/MANIFEST.MF", library, "META-INF/jarjar/metadata.json", "{}", graphics, "boite.Debut"));
+		Files.write(mods.resolve("interface.jar"), ModrinthTest.jar("META-INF/MANIFEST.MF", library, toml, CLIENT_TOML.formatted("interface")));
+		Files.write(mods.resolve("langage.jar"), ModrinthTest.jar("META-INF/MANIFEST.MF", library, toml, "[[mods]]\nmodId = \"langage\"\n"));
+		assertEquals(new TreeMap<>(Map.of("rendu.jar", "non", "rendu-plus.jar", "non?", "boite.jar", "non?", "interface.jar", "non?", "langage.jar", "oui")), sorted());
+	}
+
 	@Test
 	void keepsGoingWithoutTheNetwork() throws Exception {
 		fabric("menu.jar", "{\"id\":\"menu\",\"environment\":\"client\"}");
