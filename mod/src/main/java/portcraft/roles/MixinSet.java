@@ -13,14 +13,14 @@ import portcraft.Platform;
 /** Ajoute les mixins qui ne servent que parfois : selon la version de Minecraft et le chargeur de mods de ce jar, ou selon les autres mods présents. */
 public final class MixinSet implements IMixinConfigPlugin {
 	private static final String GAME = "portcraft.mixin";
-	private static final List<String> OPTIONAL_GAME = List.of("PackRepositoryMixin");
+	private static final List<String> OPTIONAL_GAME = List.of("ChunkRetryMixin", "PackRepositoryMixin");
 	/** Les mixins qui visent un autre mod, d'après l'identifiant de ce mod. */
 	private static final Map<String, List<String>> OTHER_MODS = Map.of(
 			"armourers_workshop", List.of("ArmourersWorkshopMixin"),
 			"cumulus_menus", List.of("CumulusMixin"),
 			"e4mc", List.of("E4mcMixin"),
 			"essential", List.of("EssentialMixin"),
-			"fzzy_config", List.of("FzzyConfigMixin"),
+			"fzzy_config", List.of("FzzyConfigMixin", "FzzyConfigRightsMixin"),
 			"sable", List.of("SableHostMixin", "SableGuestMixin"),
 			"skinrestorer", List.of("SkinRestorerMojangMixin", "SkinRestorerPlayerMixin"));
 	private static final List<String> OPTIONAL_ROLES = List.of("ArmorStandMixin", "ItemFirstUseMixin", "MissingChannelMixin", "ModdedMenuMixin", "NautilusMixin", "SpearMixin", "WhitelistMixin");

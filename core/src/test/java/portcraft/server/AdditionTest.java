@@ -52,23 +52,9 @@ class AdditionTest {
 	@Test
 	void keepsTheVersionTheHostPlaysWith() throws IOException {
 		SavedServer server = server(ServerKind.MODS, "Fabric", "1.21.1");
-		assertFalse(Pregeneration.available(server));
 		mod("distanthorizons");
-		assertTrue(Pregeneration.available(server));
 		// Sans rien demander au réseau.
 		assertEquals(List.of(), Addition.DISTANT_HORIZONS.install(server, new Progress()).files());
-		assertFalse(Pregeneration.available(server(ServerKind.PLUGINS, "Paper", "1.21.1")));
-	}
-
-	@Test
-	void preparesTheMapWithoutTakingTheWholePc() {
-		List<String> commands = Pregeneration.start(64, 16);
-		assertEquals("dh config threading.numberOfThreads 4", commands.getFirst());
-		assertEquals("dh pregen start minecraft:overworld 0 0 64", commands.getLast());
-		assertTrue(commands.contains("dh config generation.bounds.radiusInChunks 64"));
-		assertEquals("dh config threading.numberOfThreads 1", Pregeneration.start(32, 2).getFirst());
-		assertEquals(2048, Pregeneration.side(64));
-		assertThrows(IllegalArgumentException.class, () -> Pregeneration.start(16, 8));
 	}
 
 	@Test

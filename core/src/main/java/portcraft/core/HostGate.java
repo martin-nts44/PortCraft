@@ -125,6 +125,13 @@ public final class HostGate implements Closeable {
 		return List.copyOf(found.values());
 	}
 
+	/** Ce qu'un message attendrait derrière les autres, pour l'ami le moins bien servi. */
+	long waitingMillis() {
+		long most = 0;
+		for (Visit visit : visits) if (visit.inside) most = Math.max(most, visit.link.sending().socket().waitingNanos());
+		return most / 1_000_000;
+	}
+
 	/**
 	 * Coupe aussitôt cet ami, même si le portier vient à peine de l'accepter. Il peut revenir : c'est au portier de le refuser,
 	 * et il doit donc le savoir avant cet appel.

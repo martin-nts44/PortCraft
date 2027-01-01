@@ -485,6 +485,49 @@ class LinkTest {
 	}
 
 	@Test
+	void noticesWhenTheLinkFallsBehind() {
+		assertTimeoutPreemptively(LIMIT, () -> {
+			try (ServerSocket door = new ServerSocket(0, 5, HostGate.THIS_PC)) {
+				CompletableFuture<WebSocket> accepted = CompletableFuture.supplyAsync(() -> {
+					try {
+						return WebSocket.accept(door.accept(), SecureLink.path(secret), Offer.NOTHING);
+					} catch (IOException e) {
+						throw new RuntimeException(e);
+					}
+				});
+				WebSocket guest = knock(door.getLocalPort());
+				WebSocket host = accepted.get();
+				assertEquals(0, host.waitingNanos(), "rien n'est encore mesuré");
+				Thread.ofPlatform().daemon().start(() -> {
+					try {
+						while (host.receive() != null) { }
+					} catch (IOException ended) { }
+				});
+				// Un ami qui répond aussitôt, sauf après chaque message : il fait alors autre chose un moment, comme une liaison encombrée.
+				Thread.ofPlatform().daemon().start(() -> {
+					try {
+						while (guest.receive() != null) Thread.sleep(400);
+					} catch (IOException | InterruptedException ended) { }
+				});
+				for (int i = 0; i < 5; i++) {
+					host.measure();
+					Thread.sleep(30);
+				}
+				assertTrue(host.waitingNanos() < 100_000_000L, "la liaison est libre : " + host.waitingNanos());
+				host.send(new byte[] {1}, 0, 1);
+				host.measure();
+				host.measure();
+				Thread.sleep(250);
+				assertTrue(host.waitingNanos() > 150_000_000L, "le retard se voit avant même la réponse : " + host.waitingNanos());
+				Thread.sleep(300);
+				host.measure();
+				Thread.sleep(50);
+				assertTrue(host.waitingNanos() < 100_000_000L, "et disparaît ensuite : " + host.waitingNanos());
+			}
+		});
+	}
+
+	@Test
 	void closingTheGateDisconnectsEveryone() {
 		assertTimeoutPreemptively(LIMIT, () -> {
 			try (EchoGame game = new EchoGame()) {

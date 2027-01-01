@@ -19,11 +19,11 @@ You and each of your friends need to:
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your version of Minecraft or, on 1.21.1, NeoForge or Forge (52.1 or newer) if your modpack
    uses it.
-2. Download `portcraft-1.3.3.jar` from the [Releases](https://github.com/martin-nts44/PortCraft/releases) and put it in the `mods` folder, replacing
+2. Download `portcraft-1.4.0.jar` from the [Releases](https://github.com/martin-nts44/PortCraft/releases) and put it in the `mods` folder, replacing
    the old version if there is one.
 
 The same file works for Fabric, from 1.21 to 26.4.1, and for NeoForge on 1.21.1. Forge 1.21.1 has its own file,
-`portcraft-forge-1.21.1-1.3.3.jar`: it only works with Forge, and the other one doesn't work with Forge. Fabric API is not required. Everyone needs
+`portcraft-forge-1.21.1-1.4.0.jar`: it only works with Forge, and the other one doesn't work with Forge. Fabric API is not required. Everyone needs
 **Portcraft 1.3.0 or newer**: older versions can't connect to this one.
 
 The simplest is for everyone to have the same Minecraft version, the same loader and the same mods. Otherwise, Portcraft looks at what differs and
@@ -126,10 +126,7 @@ offline account. The best fix is to choose your Microsoft account in your launch
 check off and installs SkinRestorer (or SkinsRestorer on Paper). It is never ticked in advance: without the check, someone you let in can take another
 player's name, even an admin's. Keep "Ask before letting in" on. Your players must have bought Minecraft in any case.
 
-**Preparing the map.** Creating the land ahead of time avoids slowdowns when you explore. Chunky and Distant Horizons get in each other's way: the second
-one stops while the first one runs, and its landscapes keep holes. So on a Fabric or NeoForge server, Portcraft offers **Distant Horizons** (ticked in
-advance if you have it in your game), which does both. Once the server is running: **More...**, then **Prepare the map**. In a shared singleplayer world
-this command doesn't exist: there, Distant Horizons draws the landscapes around players on its own.
+**Preparing the map.** Once the server is running: **More...**, then **Prepare the map**. See [Preparing the map](#preparing-the-map).
 
 **Friends on another version.** On a Paper server: the server's page, **More...**, then **Other versions**. For a singleplayer world, on Fabric from
 1.21.11: in **Host a world**. Portcraft installs ViaVersion and ViaBackwards on your side; your friends only need Portcraft. It's still best for
@@ -149,6 +146,31 @@ permissions are set with LuckPerms or `/op`.
 
 **The Minecraft agreement.** Mojang requires you to accept its [agreement](https://aka.ms/MinecraftEULA) to run a server. Portcraft shows it to you and
 never accepts it for you. You are responsible for your server.
+
+## Preparing the map
+
+Creating the land ahead of time avoids slowdowns when you explore. You need **Distant Horizons** (3.0 or newer) or **Chunky**: without either of them,
+Portcraft shows nothing.
+
+- **Before creating a world**, the **Prepare the map** button is above "Create New World". The work starts when you arrive.
+- **In game**, it is in the pause menu, next to "Invite friends". The land is created around you, in the dimension you are in.
+- **On a server**, it is under **More...**. The land is created around the center of the world.
+
+You choose the size, from 1024 to 8192 blocks on each side, and how much of the processor to use:
+
+| Processor | What for |
+| --- | --- |
+| In the background | Playing in the meantime without feeling it. Slow |
+| Medium | Faster, the game may stutter a little |
+| Full speed | As fast as possible. When you create a world, the game waits on a screen that shows how far it is |
+
+In singleplayer, the work goes on while the game is paused: you can leave the menu open and walk away. If you leave the world, it picks up again next
+time. A big size takes room on the disk: about 1.6 GB for 4096 blocks on each side.
+
+Minecraft itself creates the chunks, so mods that add biomes or structures are taken into account.
+
+If you have both mods, Distant Horizons is the better choice: it also draws the far landscape, and it stops while Chunky runs. However, where it has
+already drawn the landscape, it doesn't create the chunks. Chunky does.
 
 ## Good to know
 

@@ -35,11 +35,14 @@ final class Relay {
 			// Rien d'utile n'arrive par ici : seulement la fermeture et les réponses aux signes de vie.
 			start("portcraft-ecoute", () -> { while (sending.receive() != null) { } }, ending, peerLeft);
 
-			while (!ending.await(PING_SECONDS, TimeUnit.SECONDS)) {
+			for (long second = 1; !ending.await(1, TimeUnit.SECONDS); second++) {
 				long silence = Math.max(receiving.nanosSinceLastReceived(), sending.nanosSinceLastReceived());
 				if (silence > TimeUnit.SECONDS.toNanos(SILENCE_SECONDS)) return;
-				receiving.ping();
-				sending.ping();
+				if (second % PING_SECONDS == 0) {
+					receiving.ping();
+					sending.ping();
+				}
+				sending.measure();
 			}
 			// Laisse arriver les derniers messages, par exemple la raison d'une expulsion.
 			if (bothWays.await(DRAIN_SECONDS, TimeUnit.SECONDS)) {

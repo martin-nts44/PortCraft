@@ -2,6 +2,33 @@
 
 The files to install are in the [Releases](https://github.com/martin-nts44/PortCraft/releases).
 
+## 1.4.0 (2027-01-01)
+
+**Prepare the map, in singleplayer too**
+
+- If you have Distant Horizons (3.0 or newer) or Chunky, Portcraft can create the land ahead of time: before you create a world, or in game from the pause menu.
+- Choose the size, from 1024 to 8192 blocks on each side, and how much of the processor to use: in the background, medium or full speed. You can change it along the way.
+- At full speed, a new world waits on a screen that shows how far it is. **Play meanwhile** starts the game, and the map goes on in the background.
+- It goes on while the game is paused, and picks up again if you leave the world.
+- Minecraft itself creates the chunks, so mods that add biomes and structures are taken into account.
+- Servers started by Portcraft can now use Chunky as well, including on Paper, with the same choices. Chunky only follows the processor choice from its version 1.5.
+
+**Smoother with friends**
+
+- When the host's connection falls behind, the far landscapes of Distant Horizons slow down to let the game through.
+- While a friend is there, Distant Horizons uses at most a quarter of the host's processor.
+- The world loads faster for a friend whose connection can keep up.
+
+**Fixed**
+
+- A friend who was missing Kotlin for Forge, or another mod delivered inside another file, couldn't install anything. JEI and Iris were also refused by mistake on NeoForge 1.21.1. The friend needs 1.4.0 for this.
+- A friend could change the host's settings in mods that use Fzzy Config.
+- On Minecraft 1.21 and 1.21.1, the game could stay stuck on "Saving world" when chunks were still being created.
+
+Tried in game on Fabric 1.21 and NeoForge 1.21.1. Only checked outside the game: Forge, newer versions of Minecraft, the new choices on a server, and the slowdown of far landscapes on a slow connection.
+
+Only the host needs 1.4.0, except where noted. It can play with 1.3.0 and newer.
+
 ## 1.3.3 (2026-12-27)
 
 **Your friends' inventory**

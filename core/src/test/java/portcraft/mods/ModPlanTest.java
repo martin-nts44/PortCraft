@@ -156,6 +156,27 @@ class ModPlanTest {
 	}
 
 	@Test
+	void installsAModThatIsOnlyABox() throws Exception {
+		ModFiles.put(mods, "user.jar", ModFiles.neoforge("user", "1", "kotlinforforge", "required", "[5,)"));
+		Path box = ModFiles.put(waiting, "kotlinforforge-5-all.jar", ModFiles.jar("META-INF/jarjar/metadata.json",
+				"{\"jars\":[{\"identifier\":{\"group\":\"g\",\"artifact\":\"kff\"},\"version\":{\"range\":\"[5,)\",\"artifactVersion\":\"5.14.0\"},\"path\":\"META-INF/jarjar/kff.jar\"}]}",
+				"META-INF/jarjar/kff.jar", ModFiles.neoforge("kotlinforforge", "5.14.0")));
+		assertEquals(List.of(), ModPlan.problems(List.of(install("kotlinforforge", box)), mods, "neoforge", Map.of()));
+		assertEquals(1, ModPlan.of(List.of(install("kotlinforforge", box)), mods, "Alex", "neoforge", Map.of()).moves().size());
+		assertThrows(ServerException.class, () -> ModPlan.of(List.of(install("autre", box)), mods, "Alex", "neoforge", Map.of()));
+	}
+
+	@Test
+	void acceptsWhatNeoForgeAccepts() throws Exception {
+		Map<String, String> game = Map.of("minecraft", "1.21.1", "neoforge", "21.1.269");
+		ModChange old = install("jei", ModFiles.put(waiting, "jei.jar", ModFiles.neoforge("jei", "19", "minecraft", "required", "[1.21,1.21.1)")));
+		assertEquals(List.of(), ModPlan.problems(List.of(old), mods, "neoforge", game));
+		ModChange other = install("neuf", ModFiles.put(waiting, "neuf.jar", ModFiles.neoforge("neuf", "1", "minecraft", "required", "[1.21.4,)")));
+		assertEquals(List.of(new Problem(Trouble.WRONG_VERSION, "neuf", "Mod neuf", "minecraft")), ModPlan.problems(List.of(other), mods, "neoforge", game));
+		assertEquals(1, ModPlan.problems(List.of(old), mods, "neoforge", Map.of("minecraft", "1.21.4", "neoforge", "21.4.1")).size());
+	}
+
+	@Test
 	void letsNeoForgeUseFabricModsWithConnector() throws Exception {
 		ModFiles.put(mods, "a.jar", ModFiles.neoforge("a", "1"));
 		ModChange fabric = install("tissu", ready("tissu.jar", "tissu", "1", "\"depends\":{\"fabric-api\":\"*\"}"));

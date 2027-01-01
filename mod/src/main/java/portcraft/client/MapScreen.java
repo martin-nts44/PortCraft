@@ -1,71 +1,82 @@
 package portcraft.client;
 
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import portcraft.server.Pregeneration;
+import portcraft.server.Pregeneration.Tool;
 import portcraft.server.RunningServer;
 import portcraft.server.RunningServer.Phase;
 import portcraft.server.SavedServer;
 
-/** Créer d'avance le terrain d'un serveur à mods en marche. Voir {@link Pregeneration}. */
-final class MapScreen extends ColumnScreen {
-	private static final int SIZE = 92;
-
+/** Créer d'avance le terrain d'un serveur en marche, par sa console. Voir {@link Pregeneration}. */
+final class MapScreen extends MapChoiceScreen {
 	private final SavedServer server;
+	private final List<Tool> tools;
 	/** Ce qui vient d'être demandé. */
 	private Component news;
+	private boolean measured;
 
-	MapScreen(Screen parent, SavedServer server) {
-		super(ServerText.MAP.get(), parent);
+	MapScreen(Screen parent, SavedServer server, Tool tool) {
+		super(parent, server.directory());
 		this.server = server;
+		tools = List.of(tool);
 	}
 
-	private boolean ready() {
+	private RunningServer running() {
 		RunningServer run = LocalServers.runOf(server);
-		return run != null && run.phase() == Phase.READY;
+		return run != null && run.phase() == Phase.READY ? run : null;
 	}
 
 	@Override
 	protected void fill() {
-		text(ServerText.MAP_WHAT.get());
-		text(ServerText.MAP_LIMIT.get().withStyle(ChatFormatting.GRAY));
+		measured = measured();
+		MapPlan chosen = chosen(tools);
 		if (news != null) text(news);
-		row(Pregeneration.RADII.stream().map(this::size).toArray(Button[]::new));
-		row(button(ServerText.MAP_STOP.get(), HALF, this::stop), button(Text.BACK.get(), HALF, this::onClose));
+		else text(MapText.WHAT_SERVER.get(chosen.tool().title()));
+		if (chosen.tool() == Tool.CHUNKY) text(MapText.SERVER_OLD_CHUNKY.get().withStyle(ChatFormatting.GRAY));
+		choices(tools);
+		Button start = button(MapText.START.get(), HALF, this::start);
+		start.active = fits();
+		row(start, button(MapText.STOP.get(), HALF, this::stop));
+		button(Text.BACK.get(), this::onClose);
 	}
 
-	private Button size(int radius) {
-		Button size = button(ServerText.MAP_SIZE.get(Pregeneration.side(radius)), SIZE, () -> start(radius));
-		size.setTooltip(Tooltip.create(ServerText.MAP_SIZE_HELP.get()));
-		return size;
-	}
-
-	private void start(int radius) {
-		RunningServer run = LocalServers.runOf(server);
-		if (run == null || run.phase() != Phase.READY) return;
-		// Une préparation à la fois : sans cet arrêt, la nouvelle taille serait refusée.
-		run.send(Pregeneration.stop());
-		Pregeneration.start(radius, Runtime.getRuntime().availableProcessors()).forEach(run::send);
-		tell(ServerText.MAP_STARTED);
+	private void start() {
+		RunningServer run = running();
+		if (run == null) return;
+		MapPlan plan = chosen(tools);
+		// Une préparation à la fois : sans cet arrêt, la nouvelle serait refusée.
+		Pregeneration.stop(plan.tool()).forEach(run::send);
+		// Chunky finit de retirer l'ancienne un instant plus tard. Trop tôt, il retirerait la nouvelle avec elle.
+		CompletableFuture.delayedExecutor(plan.tool() == Tool.CHUNKY ? 2 : 0, TimeUnit.SECONDS, minecraft).execute(() -> {
+			if (running() != run) return;
+			Pregeneration.start(plan.tool(), plan.radius(), plan.effort(), Runtime.getRuntime().availableProcessors()).forEach(run::send);
+		});
+		tell(MapText.SERVER_STARTED.get());
 	}
 
 	private void stop() {
-		RunningServer run = LocalServers.runOf(server);
+		RunningServer run = running();
 		if (run == null) return;
-		run.send(Pregeneration.stop());
-		tell(ServerText.MAP_STOPPED);
+		Pregeneration.stop(tools.getFirst()).forEach(run::send);
+		tell(MapText.STOPPED.get());
 	}
 
-	private void tell(ServerText done) {
-		news = done.get().withStyle(ChatFormatting.GREEN);
+	private void tell(MutableComponent done) {
+		news = done.withStyle(ChatFormatting.GREEN);
 		rebuildWidgets();
 	}
 
 	@Override
 	public void tick() {
-		if (!ready()) onClose();
+		if (running() == null) onClose();
+		else if (measured != measured()) rebuildWidgets();
 	}
 }

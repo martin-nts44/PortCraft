@@ -43,6 +43,7 @@ public final class Sharing {
 	private static Phase seen;
 	private static long seenSince;
 	private static Component problem;
+	private static int ticks;
 	/** Demandes d'entrée déjà annoncées à l'hôte. */
 	private static final Set<String> announced = new HashSet<>();
 
@@ -126,6 +127,8 @@ public final class Sharing {
 			return;
 		}
 		announceRequests(minecraft);
+		// Un serveur tourne dans son propre programme : son Distant Horizons n'est pas le nôtre.
+		if (!ofServer && ++ticks % 20 == 0) OtherMods.share(session.friends().size(), session.waitingMillis());
 		Phase now = session.phase();
 		if (now == seen) return;
 		LOGGER.info("Partage : {} terminé en {} s, maintenant {}", seen, seconds(seenSince), now);
@@ -261,6 +264,7 @@ public final class Sharing {
 
 	private static void forget() {
 		if (place != null) place.unshared();
+		OtherMods.share(0, 0);
 		session = null;
 		place = null;
 		loading = null;

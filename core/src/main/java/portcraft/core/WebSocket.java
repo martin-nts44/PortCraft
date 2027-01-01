@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -37,10 +38,16 @@ public final class WebSocket implements Closeable {
 	private final InputStream in;
 	private final OutputStream out;
 	private final boolean client;
-	private final ReentrantLock writeLock = new ReentrantLock();
+	/** Équitable : un signe de vie ne doit pas attendre la fin d'un gros envoi. */
+	private final ReentrantLock writeLock = new ReentrantLock(true);
 	private boolean closeSent;
 	private volatile int maxMessage = MAX_BEFORE_PROOF;
 	private volatile long lastReceived = System.nanoTime();
+	/** Depuis quand on attend la réponse à la dernière mesure, ou 0. */
+	private volatile long measuredSince;
+	private volatile boolean measureSent;
+	private volatile long lastTrip;
+	private volatile long quickestTrip = Long.MAX_VALUE;
 
 	private WebSocket(Socket socket, InputStream in, boolean client) throws IOException {
 		this.socket = socket;
@@ -141,7 +148,7 @@ public final class WebSocket implements Closeable {
 					if (last) return message;
 				}
 				case PING -> write(PONG, payload, 0, payload.length);
-				case PONG -> { }
+				case PONG -> answered(payload);
 				case CLOSE -> {
 					sendClose();
 					return null;
@@ -159,6 +166,42 @@ public final class WebSocket implements Closeable {
 		} finally {
 			writeLock.unlock();
 		}
+	}
+
+	/**
+	 * Un signe de vie dont la réponse mesure le retard : voir {@link #waitingNanos}. N'en envoie pas d'autre tant qu'elle est en route ; ne
+	 * remplace donc pas {@link #ping}, dont chaque envoi peut échouer et dire ainsi que l'autre est parti.
+	 */
+	public void measure() throws IOException, InterruptedException {
+		if (measureSent) return;
+		// Attendre son tour derrière un gros envoi fait partie du retard. Impair, pour ne jamais valoir 0.
+		if (measuredSince == 0) measuredSince = System.nanoTime() | 1;
+		if (!writeLock.tryLock(2, TimeUnit.SECONDS)) return;
+		try {
+			measureSent = true;
+			byte[] mark = ByteBuffer.allocate(Long.BYTES).putLong(measuredSince).array();
+			write(PING, mark, 0, mark.length);
+		} finally {
+			writeLock.unlock();
+		}
+	}
+
+	/** L'autre côté renvoie ce qu'il a reçu. */
+	private void answered(byte[] mark) {
+		if (!measureSent || mark.length != Long.BYTES || ByteBuffer.wrap(mark).getLong() != measuredSince) return;
+		lastTrip = System.nanoTime() - measuredSince;
+		// Remonte d'un rien à chaque mesure : le trajet peut s'allonger en cours de partie.
+		long usual = quickestTrip == Long.MAX_VALUE ? Long.MAX_VALUE : quickestTrip + quickestTrip / 64;
+		quickestTrip = Math.min(lastTrip, usual);
+		measuredSince = 0;
+		measureSent = false;
+	}
+
+	/** Ce qu'un message envoyé maintenant attendrait derrière les autres, trajet non compris. */
+	public long waitingNanos() {
+		long quickest = quickestTrip, since = measuredSince;
+		if (quickest == Long.MAX_VALUE) return 0;
+		return Math.max(0, Math.max(lastTrip, since == 0 ? 0 : System.nanoTime() - since) - quickest);
 	}
 
 	public long nanosSinceLastReceived() {

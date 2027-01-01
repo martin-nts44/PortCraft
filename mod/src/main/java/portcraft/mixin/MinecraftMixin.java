@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import portcraft.client.FriendMods;
 import portcraft.client.LocalServers;
+import portcraft.client.MapWork;
 import portcraft.client.MenuButtons;
 import portcraft.client.Sharing;
 import portcraft.world.FriendLimits;
@@ -18,6 +19,7 @@ abstract class MinecraftMixin {
 		LocalServers.tick((Minecraft) (Object) this);
 		Sharing.tick((Minecraft) (Object) this);
 		FriendMods.tick((Minecraft) (Object) this);
+		MapWork.tick((Minecraft) (Object) this);
 		FriendLimits.tick(((Minecraft) (Object) this).getSingleplayerServer());
 		MenuButtons.followMultiplayer();
 	}

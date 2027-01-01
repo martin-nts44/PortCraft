@@ -19,6 +19,8 @@ import portcraft.core.Guest;
 public final class MenuButtons {
 	private static final int ICON_BUTTON = 20;
 	private static final int ICON_GAP = 4;
+	/** Juste assez pour « Préparer la carte ». Avec le bouton voisin, la plus petite fenêtre du jeu est pleine. */
+	private static final int MAP_BUTTON = 108;
 
 	/** Les deux boutons côte à côte du dernier écran titre ouvert. */
 	private static Button multiplayer;
@@ -30,6 +32,7 @@ public final class MenuButtons {
 	/** Écran titre : raccourcit le bouton Multijoueur et renvoie le petit bouton du mod, à placer à côté. {@code null} s'il est introuvable. */
 	public static AbstractWidget title(Screen from) {
 		Sharing.forgetNextWorld();
+		MapPlan.forget();
 		for (GuiEventListener child : from.children()) {
 			if (!(child instanceof Button found) || !isMultiplayer(found.getMessage())) continue;
 			multiplayer = found;
@@ -88,6 +91,28 @@ public final class MenuButtons {
 		return (Sharing.ofServer() ? Text.SERVER_OPEN_BUTTON : Text.WORLD_OPEN_BUTTON).get();
 	}
 
+	/** Menu pause d'un monde solo : préparer la carte, ou voir où ça en est. {@code null} sans Distant Horizons ni Chunky. */
+	public static Button map(Screen from) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (!minecraft.hasSingleplayerServer() || MapWork.tools().isEmpty()) return null;
+		Button button = Button.builder(mapLabel(), pressed -> open(new SoloMapScreen(from))).bounds(0, 0, MAP_BUTTON, 20).build();
+		button.setTooltip(Tooltip.create(MapText.BUTTON_HELP.get()));
+		return button;
+	}
+
+	public static Component mapLabel() {
+		return SoloMapScreen.label();
+	}
+
+	/** Écran de création d'un monde : préparer sa carte dès l'arrivée. {@code null} sans Distant Horizons ni Chunky. */
+	public static AbstractWidget createWorld(Screen from) {
+		MapPlan.choosing();
+		if (MapWork.tools().isEmpty()) return null;
+		Button button = Button.builder(NewWorldMapScreen.label(), pressed -> open(new NewWorldMapScreen(from))).width(210).build();
+		button.setTooltip(Tooltip.create(MapText.BUTTON_HELP.get()));
+		return button;
+	}
+
 	public static Button join(Screen from) {
 		return Button.builder(Text.JOIN_FRIEND.get(), pressed -> open(new JoinScreen(from))).bounds(8, 6, 96, 20).build();
 	}
@@ -97,6 +122,7 @@ public final class MenuButtons {
 	 * {@code null} s'il n'y a rien à dire ou si la place manque.
 	 */
 	public static AbstractWidget hostHint(Screen from) {
+		MapPlan.forget();
 		int room = (from.width - 200) / 2 - 16;
 		boolean changed = FriendMods.changed() != null;
 		if (!changed && !Sharing.sharesNextWorld() || room < 70) return null;

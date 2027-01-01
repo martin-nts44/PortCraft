@@ -235,6 +235,11 @@ public final class HostSession {
 		return gate == null ? null : gate.guestAt(port);
 	}
 
+	/** Le retard de la liaison vers les amis : voir {@link HostGate#waitingMillis}. */
+	public synchronized long waitingMillis() {
+		return gate == null ? 0 : gate.waitingMillis();
+	}
+
 	/** Les amis reliés en ce moment. */
 	public synchronized List<Guest> friends() {
 		return gate == null ? List.of() : gate.friends();

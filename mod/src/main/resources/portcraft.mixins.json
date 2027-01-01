@@ -4,16 +4,22 @@
 	"plugin": "portcraft.roles.MixinSet",
 	"compatibilityLevel": "JAVA_${java}",
 	"client": [
+		"ChunkTidyingMixin",
+		"CreateWorldScreenMixin",
 		"IntegratedServerMixin",
 		"JoinMultiplayerScreenMixin",
 		"KeepAliveMixin",
+		"LevelEntitiesAccessor",
 		"MinecraftMixin",
 		"PauseScreenMixin",
+		"PausedServerMixin",
+		"PlayerChunkSenderMixin",
 		"PlayerTabOverlayMixin",
 		"ScreenAccessor",
 		"SelectWorldScreenMixin",
 		"TitleScreenMixin",
-		"TransferMixin"
+		"TransferMixin",
+		"WorldOpenFlowsMixin"
 	],
 	"injectors": { "defaultRequire": 1 }
 }

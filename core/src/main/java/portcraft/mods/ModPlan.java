@@ -293,14 +293,15 @@ public final class ModPlan {
 	private static void checkIdentity(Path file, String id, String loader, boolean mine) throws ServerException {
 		ModJar jar = Files.isRegularFile(file) ? read(file, loader) : null;
 		String name = file.getFileName().toString();
-		if (jar == null || jar.mods().isEmpty() || !jar.has(id)) throw refused(name + " ne contient pas le mod " + id + (mine ? "" : " pour " + loader));
+		// Certains fichiers, comme Kotlin for Forge, ne sont qu'une boîte : le mod est dans un fichier qu'ils contiennent.
+		if (jar == null || !jar.has(id)) throw refused(name + " ne contient pas le mod " + id + (mine ? "" : " pour " + loader));
 		if (jar.has(PORTCRAFT) || jar.mods().keySet().stream().anyMatch(ModPlan::untouchable)) throw refused(name + " : Portcraft et le chargeur ne changent pas");
 	}
 
 	/** Avec Sinytra Connector, NeoForge charge aussi des mods de Fabric. Il ne leur reste alors qu'une condition : l'avoir. */
 	static ModJar read(Path file, String loader) {
 		ModJar jar = ModJar.read(file, loader);
-		if (!loader.equals("neoforge") || !jar.mods().isEmpty()) return jar;
+		if (!loader.equals("neoforge") || !jar.inside().isEmpty()) return jar;
 		ModJar fabric = ModJar.read(file, "fabric");
 		if (fabric.mods().isEmpty()) return jar;
 		ModJar.Need connector = new ModJar.Need(fabric.mods().keySet().iterator().next(), ModJar.Kind.REQUIRED, "connector", List.of(), false);
@@ -324,6 +325,11 @@ public final class ModPlan {
 	private static List<Problem> clashes(Collection<ModJar> jars, Map<String, String> provided) {
 		Map<String, List<String>> present = new LinkedHashMap<>();
 		provided.forEach((id, version) -> present.computeIfAbsent(id, key -> new ArrayList<>()).add(version));
+		if (provided.containsKey("neoforge") && "1.21.1".equals(provided.get("minecraft"))) {
+			// En 1.21.1, NeoForge accepte aussi les mods qui n'annoncent que la 1.21, comme JEI et Iris : c'est écrit dans son VersionSupportMatrix.
+			present.get("minecraft").add("1.21");
+			present.get("neoforge").add("21.0.166");
+		}
 		for (ModJar jar : jars) jar.inside().forEach((id, version) -> present.computeIfAbsent(id, key -> new ArrayList<>()).add(version));
 		List<Problem> problems = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
